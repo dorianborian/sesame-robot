@@ -47,7 +47,7 @@ Here's what a complete set looks like:
 
 **Goal:** Build 90% of the harness on the bench so the frame install is quick.
 
-1. Open the [wiring guide](../wiring-guide/README.md) and pick the section that matches your build (S2 Mini hand-wired, Distro Board V3/V2, or Distro Board V1 legacy).
+1. Open the [wiring guide](../wiring-guide/README.md) and pick the section that matches your build (**S2 Mini hand-wired**, **Distro Board V3.2 (Current)**, or archived old revisions **V3.1/V3.0** [non-functional/experimental] / **V2/V1** [deprecated] only if you already own one).
 2. Lay out every connector in the order shown on the wiring diagram before soldering; this keeps the data lines from getting crossed.
 3. Tin and solder the rails/buck converter first, then route signal wires. Leave generous length for the motors that terminate near the hips.
 4. This is optional but you can also label each servo lead (S0–S7) using tape flags as soon as it is soldered. Future you will thank you.
@@ -156,11 +156,11 @@ Before dropping hardware in, trim or bundle any stray wires so nothing can flop 
 
 <img src="assets/secure-electronics.png" alt="s2-secure-electronics" width="70%">
 
-4. **Distro Board V1 build (Legacy):** Install four M2.5 × 5 mm male-female standoffs to raise the Sesame Distro Board V1 so it clears the ESP32 DevKit. Then secure the assembly using the top screws.
+4. **Distro Board V1 build (Deprecated — Old Revision, Existing Owners Only):** Install four M2.5 × 5 mm male-female standoffs to raise the Sesame Distro Board V1 so it clears the ESP32 DevKit. Then secure the assembly using the top screws.
 
 <img src="assets/secure-distro-board.png" alt="secure-distro-board" width="70%">
 
-5. **Distro Board V3/V2 build (Build Kits):** Mount by gently bringing cables towards the center nicely so that the main board can sit properly. Attach the main board to the internal frame. It has two mounting holes in the corner that you attach using self-threading screws.
+5. **Distro Board V3.2 build (Current / New Build Kits):** Mount by gently bringing cables towards the center nicely so that the main board can sit properly. Attach the main board to the internal frame using the corner mounting holes with self-threading screws. *(Older V3.1/V3.0/V2 boards mount in the same position, but see the warnings below and in [hardware/pcb/README.md](../../hardware/pcb/README.md) — those old revisions are unpredictable.)*
 
 <img src="assets/secure-distro-boardv2.png" alt="secure-distro-boardv2" width="70%">
 
@@ -174,16 +174,22 @@ Before dropping hardware in, trim or bundle any stray wires so nothing can flop 
 > [!CAUTION]
 > Never run calibration with joints attached. A misaligned horn can stall or strip a servo instantly. All motor shafts should be free spinning at this point.
 
-**For S2 Mini and Distro Board V1 (Legacy) Builds:**
+**For S2 Mini and Distro Board V1 (Deprecated — Old Revision) Builds:**
 
 1. Inspect the harness to ensure no bare conductors can short during testing. Add heat-shrink or tape where needed.
 2. Connect a reliable USB-C cable and flash `sesame-motor-tester.ino` from the [debugging-firmware](../../firmware/debugging-firmware/) folder using Arduino IDE. If you have never flashed an ESP32 before, pause here and follow a quick tutorial so you are comfortable resetting/entering boot mode.
-3. Open [Motor testing guide.](../../hardware/Motor-testing/README.md)
+3. Open [Motor testing guide.](../../motor-testing/README.md)
 
-**For Distro Board V3/V2 (Build Kits):**
-If you are using a V3 or V2 Board from a Build Kit, it comes **pre-flashed** with the Sesame firmware! There is no need to plug into a computer and use Arduino IDE to flash firmware.
+**For Distro Board V3.2 (Current / New Build Kits):**
+If you are using a **Sesame Distro Board V3.2** from a new Build Kit, it comes **pre-flashed** with the Sesame firmware! There is no need to plug into a computer and use Arduino IDE to flash firmware. *(If you ordered a V3.2 board directly from PCBWay, flash it first following [firmware/README.md](../../firmware/README.md).)*
 
-1. **Power Up:** Plug the board into a strong USB power supply (fast chargers for phones or laptop chargers work great). Note: If you are using the V2 Distro board, it currently has instabilities with the battery system and won't work on batteries, you must plug via USB-C.
+1. **Power Up:** Plug the board into a 12V-capable USB-C PD power supply (fast phone/laptop PD chargers work great) or power it via a charged Bambu Lab 14500 7.4V battery.
+
+> [!WARNING]
+> **Using an Old Distro Board Revision (V3.1, V3.0, or V2)?**
+> **V3.1 and V3.0** are **non-functional / experimental** and **V2** is **deprecated** — all old revisions are **unpredictable** (always use **V3.2** for new builds). If you already bought one and are trying to make it work:
+> - **V3.1 / V3.0:** Never plug a battery and 12V USB-C PD charger in at the same time (reversed power-path FETs). V3.0 also requires manual trace cuts and flipping the battery connector — see [hardware/pcb/README.md](../../hardware/pcb/README.md).
+> - **V2:** Battery power causes severe brownouts; you must run via tethered USB-C unless you manually bypass the buck converter.
 2. **Connect to Portal:** Check the Wi-Fi networks on your phone or computer. The Sesame board will create an access point. Connect to it to open the controller portal. (If on desktop and the portal doesn't show, go to `sesame-root.local` in your browser. Mobile is recommended.)
 3. **Initialize PWM:** Tap the "Standby" button in the portal to initialize the PWM channels. The moment you plug a motor in, it will go to its correct active position.
 
@@ -225,8 +231,11 @@ Now to clean up the robot and secure everything.
 
 4. **Testing the Switch:** Make sure the batteries are charged and insert them. Flip the switch and check if the Wi-Fi network appears or if the display lights up. If things aren't working, double-check connections.
 
-> [!NOTE]
-> **V2 Board Owners:** If you are using the V2 Distro board from a kit, there are instabilities with the battery system that prevent reliable battery usage. You must run your Sesame via USB-C (fast charger / laptop charger) for now. A free V3 Distro board will be provided to pre-order kit buyers!
+> [!WARNING]
+> **Old Revision Owners (V3.1 / V3.0 Non-Functional/Experimental & V2 Deprecated):**
+> Old revisions are **unpredictable** — **Sesame Distro Board V3.2** is the current, fixed revision for all new builds. If you already own an older board and are trying to make it work:
+> - **V2 (Deprecated):** Battery power has severe brownout instabilities; run via tethered USB-C (fast charger / laptop charger) or bypass the onboard buck converter.
+> - **V3.1 / V3.0 (Non-Functional / Experimental):** Review the critical power-path and rework warnings in [hardware/pcb/README.md](../../hardware/pcb/README.md) before connecting battery power.
 
 5. **Top Cover:** Gently pack all the bundles in and slowly press the top cover down onto the electronic components. Be very gentle to avoid shorting or disconnecting anything.
 6. **Securing Top Cover:** Hold the whole robot together and insert the M2 self-threading screws into the bottom of the frame where they thread securely into the mounting holes for the top cover.
@@ -266,8 +275,8 @@ Now we just need to do a few checks to make sure everything is working and we ca
 2. Confirm the USB-C port is accessible for future firmware updates.
 3. Inspect the OLED wiring one last time to ensure SDA/SCL aren’t swapped.
 
-**Flash production firmware (For DIY / S2 Mini / Distro V1)**
-If you are using the V2 Build kit board, you can skip this step! It is pre-flashed.
+**Flash production firmware (For DIY / S2 Mini / Custom-Ordered V3.2 / Old Revisions)**
+If you are using a pre-flashed **Distro Board V3.2** (or earlier Build Kit board), you can skip this step! Otherwise, follow the steps below.
 
 1. Choose the code variant from the firmware folder. Customize pin definitions if you're using a different ESP32.
 2. Use Arduino IDE to flash the full firmware bundle (motors + faces). Detailed notes live in [firmware/README.md](../../firmware/README.md).

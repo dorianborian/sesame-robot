@@ -10,11 +10,11 @@ Servo servos[8];
 // Motor Pin Mapping
 // Index: 0  1  2  3  4   5   6   7
 const int servoPins[8] = {1, 2, 4, 6, 8, 10, 13, 14};
-// Distro board V3 pins: (uncomment if needed)
+// Distro Board V3.2 (Current) pins — also old V3.1/V3.0 (non-functional/experimental):
 // const int servoPins[8] = {4, 5, 6, 7, 10, 11, 12, 13};
-// Distro board V2 pins: (uncomment if needed)
+// Distro Board V2 (Deprecated - Old Revision) pins:
 // const int servoPins[8] = {4, 5, 6, 7, 15, 16, 17, 18};
-// Distro board V1 pins: (uncomment if needed)
+// Distro Board V1 (Deprecated - Old Revision) pins:
 // const int servoPins[8] = {15, 2, 23, 19, 4, 16, 17, 18};
 
 

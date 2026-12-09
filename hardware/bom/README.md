@@ -31,24 +31,28 @@ Every part required to assemble Sesame is cataloged here. Pick the wiring strate
 | 3-pin male headers | 8 | Build the servo breakout; match spacing to MG90 plugs | [Amazon](https://www.amazon.com/s?k=pin+header+strip) |
 | Buck converter (5–12 V in to stable 5V/3A out) | 1 | Powers motors + MCU when using batteries | [Amazon](https://www.amazon.com/s?k=3a+dc+dc+buck+converter+module) |
 
-## Wiring Option B – Sesame Distro Board V3/V2 (Included in Build Kits)
+## Wiring Option B – Sesame Distro Board V3.2 (Current / Included in New Build Kits)
 
 > [!NOTE]
-> If you purchased a Sesame Build Kit, your V2 Distro Board is already assembled, pre-flashed, and included. You don't need to order these parts separately.
+> If you purchased a new Sesame Build Kit, your **Sesame Distro Board V3.2** is already assembled, pre-flashed, and included. You don't need to order these parts separately.
+
+> [!CAUTION]
+> **Only use Sesame Distro Board V3.2 for new PCB builds.** Older revisions — **V3.1 & V3.0** (non-functional / experimental) and **V2 & V1** (deprecated) — are **unpredictable** and should **not** be ordered or purchased. If you already bought one of those older boards, archived documentation remains in the [PCB guide](/hardware/pcb/README.md) so you can still try to make it work.
 
 | Item | Qty | Notes | Source |
 | --- | --- | --- | --- |
-| Sesame Distro Board V3/V2 PCB | 1 | Fully SMD design. Order with PCBway assembly service or attempt advanced hand soldering. See [ordering guide](/hardware/pcb/README.md) | [GitHub](/hardware/pcb/README.md) |
+| Sesame Distro Board V3.2 PCB | 1 | Fully SMD design (ESP32-S3, CH224A 12V USB-C PD, fixed power-path switching, onboard XH2.54 battery header). Order with PCBWay assembly service using the `distro-v3.2/` files. See [ordering guide](/hardware/pcb/README.md) | [GitHub](/hardware/pcb/README.md) |
 
-## Wiring Option C – Sesame Distro Board V1 / ESP32-DevKitC-32E (Legacy)
+## Wiring Option C – Sesame Distro Board V1 / ESP32-DevKitC-32E (Deprecated — Old Revision)
 
 > [!CAUTION]
-> V1 is now phased out but still supported. Only choose this if you already have a V1 board.
+> **DEPRECATED (OLD REVISION) — DO NOT BUY FOR NEW BUILDS.**
+> Distro Board V1 is deprecated and unpredictable compared to **Sesame Distro Board V3.2** or the Lolin S2 Mini build. This BOM section is kept **only if you already own a V1 board** and want to try to make it work.
 
 | Item | Qty | Notes | Source |
 | --- | --- | --- | --- |
 | ESP32-DevKitC-32E (ESP32-WROOM-32) | 1 | Base board the Distro Board V1 stacks on. This one is very tricky because its a very specific board. You can use the 32E with the floating pcb antenna OR you can use the 32U but you have to route an antenna inside. | [Amazon](https://www.amazon.com/s?k=ESP32+DevKitC+32) |
-| Sesame Distro Board V1 PCB | 1 | Order `Gerber_Sesame-Distro-Board_PCB_Sesame-Distro-Board_V1.zip` via PCBway | [GitHub](/hardware/pcb/README.md) |
+| Sesame Distro Board V1 PCB *(Deprecated)* | 1 | **Do not order for new builds** — use **V3.2** instead. Archived reference in [`hardware/pcb/distro-v1/`](/hardware/pcb/README.md) | [GitHub](/hardware/pcb/README.md) |
 | 5V buck converter (same spec as above) | 1 | Mounts on the distro board pads | [Amazon](https://www.amazon.com/s?k=3a+dc+dc+buck+converter+module) |
 | 1000 µF electrolytic capacitor | 1 | Smooths output voltage on buck converter; 10V+ rating recommended | [Amazon](https://www.amazon.com/s?k=1000uf+electrolytic+capacitor) |
 | 4-pin JST-XH or PH header | 1 | Optional external connector footprint on PCB | [Amazon](https://www.amazon.com/s?k=jst+xh+4+pin+kit) |
@@ -59,9 +63,9 @@ Every part required to assemble Sesame is cataloged here. Pick the wiring strate
 
 | Item | Qty | Notes | Source |
 | --- | --- | --- | --- |
-| Bambu Lab 14500 7.4V 800mAh Li-ion Battery | 1 | Recommended wireless pack; cheap, effective, designed to fit inside the new internal frame. | [Bambu Lab](https://tidd.ly/4x4Ec9b) |
+| Bambu Lab 14500 7.4V 800mAh Li-ion Battery | 1 | Recommended wireless pack; cheap, effective, designed to fit inside the new internal frame. Plugs directly into `CN1` on **Distro Board V3.2**. | [Bambu Lab](https://tidd.ly/4x4Ec9b) |
 | Bambu Lab 7.4V Lithium battery charger | 1 | Matching charger for the 14500 battery with XH2.54 connector. | [Bambu Lab](https://tidd.ly/3SojOl0) |
-| XH2.54 female pigtail | 1 | Interface battery to switch/PCB without cutting stock leads (V3 requires soldering). | [Amazon](https://www.amazon.com/s?k=xh2.54+pigtail+cable) |
+| XH2.54 female pigtail | 1 | Interface battery to switch/PCB without cutting stock leads (needed for S2 Mini or old V1/V2 builds; **V3.2** has an onboard XH2.54 connector `CN1` and `POWER SW` pads). | [Amazon](https://www.amazon.com/s?k=xh2.54+pigtail+cable) |
 
 ## Fasteners & Mechanical Hardware
 
@@ -88,9 +92,9 @@ Print the 11-part part set outlined in [printing/README.md](../printing/README.m
 
 - Sesame needs at least 5 V at 3 A available at the rails. 
 - **Lolin S2 Mini:** Can be powered via USB-C PD (5V/3A capable) for tethered operation, or via battery + buck converter.
-- **Distro Board V3/V2:** Supports both USB-C PD (5V/3A) for tethered operation AND battery + buck converter. Included in all Sesame Build Kits.
-- **Distro Board V1 (Legacy):** Cannot run on tethered USB-C power due to design limitations. Must use battery + buck converter for operation.
-- When battery powering either build, route the pack through the rocker switch and buck converter before it touches the rails, mirroring the schematic in [docs/wiring-guide/README.md](../../docs/wiring-guide/README.md).
-- **Never cut the factory battery connector off the pack.** Instead, create adapter pigtails using XT30 or JST RCY leads so the pack remains chargeable.
-- A Bambu Lab 14500 7.4V 800mAh Li-ion battery fits the new stock battery cavity (V3 requires printing the new internal frame).
+- **Distro Board V3.2 (Current):** Supports both **USB-C PD 12V** (via onboard CH224A) for tethered operation AND **2S Li-ion battery** (Bambu Lab 14500 7.4V via `CN1` + `POWER SW` pads) with safe ideal-diode power-path switching and onboard buck converters. Included in new Sesame Build Kits.
+- **Old Distro Board Revisions — Unpredictable (V3.1 & V3.0 Non-Functional/Experimental; V2 & V1 Deprecated):** Do **not** order these for new builds. If you already own one, check [hardware/pcb/README.md](../pcb/README.md) before applying power (never connect battery + 12V USB-C PD simultaneously on V3.0/V3.1; V2 is USB-only due to battery brownouts; V1 cannot run on tethered USB-C and requires battery + buck).
+- When battery powering a DIY/V1 build, route the pack through the rocker switch and buck converter before it touches the rails, mirroring the schematic in [docs/wiring-guide/README.md](../../docs/wiring-guide/README.md).
+- **Never cut the factory battery connector off the pack.** Instead, use the onboard XH2.54 header on **V3.2** or create adapter pigtails using XT30 / JST RCY / XH2.54 leads so the pack remains chargeable.
+- A Bambu Lab 14500 7.4V 800mAh Li-ion battery fits the new stock battery cavity (requires printing the updated internal frame).
 - **Always apply heat shrink tubing to connectors**. Be extremely careful when cutting and soldering battery connectors. If you are still using the legacy 10440 solution make sure the cells are removed during soldering.

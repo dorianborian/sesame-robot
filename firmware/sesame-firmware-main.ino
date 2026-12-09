@@ -27,11 +27,12 @@
 #define OLED_RESET -1
 #define OLED_I2C_ADDR 0x3C
 
-// I2C Pins for Distro Board V2 / V3
+// I2C Pins for Distro Board V3.2 (Current)
+// (Also used on old revs: V3.1/V3.0 non-functional/experimental & V2 deprecated)
 //#define I2C_SDA 8
 //#define I2C_SCL 9
 
-// I2C Pins for Distro Board V1
+// I2C Pins for Distro Board V1 (Deprecated - Old Revision)
 //#define I2C_SDA 21
 //#define I2C_SCL 22
 
@@ -97,13 +98,14 @@ const uint32_t WIFI_SETUP_START_DELAY_MS = 300;  // let the HTTP response flush 
 // If you are using a different board, please adjust the servoPins array accordingly.
 // ======================================================================
 Servo servos[8];
-// Sesame Distro Board V3 Pinout [NEW]
+// Sesame Distro Board V3.2 Pinout (Current)
+// (Also applies to old revs V3.1/V3.0 [non-functional/experimental] if you already own one)
 //const int servoPins[8] = {4, 5, 6, 7, 10, 11, 12, 13};
 
-// Sesame Distro Board V2 Pinout (Legacy)
+// Sesame Distro Board V2 Pinout (Deprecated - Old Revision)
 //const int servoPins[8] = {4, 5, 6, 7, 15, 16, 17, 18};
 
-// Sesame Distro Board V1 Pinout (Legacy)
+// Sesame Distro Board V1 Pinout (Deprecated - Old Revision)
 //const int servoPins[8] = {15, 2, 23, 19, 4, 16, 17, 18};
 
 // Lolin S2 Mini Pinout

@@ -28,7 +28,7 @@ This document provides technical information on the firmware architecture, contr
 ## How to Flash the Firmware
 
 > [!NOTE]
-> **Sesame Build Kit Users:** Your Distro Board V3 (and earlier V2) kits come pre-flashed with the latest firmware. You only need to flash firmware if you want to customize it or update to a newer version.
+> **Sesame Build Kit Users:** Your **Distro Board V3.2** (or earlier kit board) comes pre-flashed with the latest firmware. You only need to flash firmware if you ordered a custom PCB yourself, want to customize it, or want to update to a newer version.
 
 ### Prerequisites
 
@@ -59,16 +59,16 @@ This document provides technical information on the firmware architecture, contr
 3. **Select your board**:
 
    - Go to **Tools → Board**
-   - For Lolin S2 Mini: Select "LOLIN S2 Mini"
-   - For Sesame Distro Board V1: Select "ESP32 Dev Module"
-   - For Sesame Distro Board V2 or V3: Select "ESP32S3 Dev Module"
+   - For **Lolin S2 Mini**: Select `"LOLIN S2 Mini"`
+   - For **Sesame Distro Board V3.2 (Current)** *(and old ESP32-S3 revisions V3.1/V3.0/V2)*: Select `"ESP32S3 Dev Module"`
+   - For **Sesame Distro Board V1 (Deprecated — Old Revision)**: Select `"ESP32 Dev Module"`
 4. **Configure board settings**:
 
    - **For Lolin S2 Mini**:
      - **Upload Speed**: 921600
      - **USB CDC On Boot**: "Enabled"
      - **Partition Scheme**: "Default 4MB with spiffs"
-   - **For Distro Board V2 or V3 (ESP32-S3)**:
+   - **For Distro Board V3.2 (Current, ESP32-S3)** *(and old revisions V3.1/V3.0/V2)*:
      - **USB CDC On Boot**: "Enabled" (Required for Serial Monitor)
      - **Flash Mode**: "QIO 80MHz"
      - **Partition Scheme**: "Default 4MB with spiffs"
@@ -78,11 +78,11 @@ This document provides technical information on the firmware architecture, contr
 6. **Choose your board configuration** in the code:
 
    - Open [sesame-firmware-main.ino](sesame-firmware-main.ino)
-   - Find the pin configuration section (around line 55-65)
-   - **If you built with the Lolin S2 Mini:** Uncomment the S2 Mini `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out the Distro Board section.
-   - **If you built with the Distro Board V3:** Uncomment the V3 `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out others.
-   - **If you built with the Distro Board V2:** Uncomment the V2 `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out others.
-   - **If you built with the Distro Board V1:** Uncomment the V1 `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out others.
+   - Find the I2C and servo pin configuration sections (around lines 30–41 and 94–110)
+   - **If you built with the Lolin S2 Mini:** Uncomment the S2 Mini `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out the Distro Board sections.
+   - **If you built with the Distro Board V3.2 (Current):** Uncomment the V3.2 `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out others. *(This same pinout also applies if you already own an old non-functional/experimental V3.1 or V3.0 board and are trying to make it work.)*
+   - **If you already own an old Distro Board V2 (Deprecated):** Uncomment the V2 `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out others.
+   - **If you already own an old Distro Board V1 (Deprecated):** Uncomment the V1 `servoPins` array and `I2C_SDA`/`I2C_SCL` defines. Comment out others.
 7. **(Optional) Configure network mode**:
 
    - If you want the robot to connect to your WiFi network (for API access and remote control), edit the network configuration section (around line 17-22):
@@ -716,9 +716,27 @@ scheduleNextIdleBlink(3000, 7000);  // Min and max ms between blinks
 
 ## Hardware Abstraction Layer (HAL)
 
-The firmware abstracts pin definitions via the `servoPins` array. The default configuration is optimized for the **Sesame Distro Board V1, V2, or V3** and **Lolin S2 Mini**, but is easily portable to any ESP32 with WiFi capability (e.g., S3, C3, or DevKit V1).
+The firmware abstracts pin definitions via the `servoPins` array. The current supported hardware targets are **Sesame Distro Board V3.2 (Current)** and **Lolin S2 Mini**. Pinouts for old, unpredictable Distro Board revisions (**V3.1 & V3.0** non-functional/experimental; **V2 & V1** deprecated) remain documented below strictly for people who already own one of those boards and are trying to make it work. See [hardware/pcb/README.md](../hardware/pcb/README.md) for revision details.
 
 ### Pin Configuration Tables
+
+#### Sesame Distro Board V3.2 (Current — ESP32-S3)
+
+> *Note: Old **non-functional / experimental** V3.1 and V3.0 boards share the same servo and I2C GPIOs below (without the V3.2 `PD_PG` connection on GPIO 21). Do not order V3.1 or V3.0 — always use **V3.2**.*
+
+| Motor/Component | Array Index | GPIO Pin | Notes |
+| --- | --- | --- | --- |
+| Motor 0 (`S0`) | 0 | 4 | R1 |
+| Motor 1 (`S1`) | 1 | 5 | R2 |
+| Motor 2 (`S2`) | 2 | 6 | L1 |
+| Motor 3 (`S3`) | 3 | 7 | L2 |
+| Motor 4 (`S4`) | 4 | 10 | R4 |
+| Motor 5 (`S5`) | 5 | 11 | R3 |
+| Motor 6 (`S6`) | 6 | 12 | L3 |
+| Motor 7 (`S7`) | 7 | 13 | L4 |
+| **I2C SDA** | - | **8** | SSD1306 Data (Hardware I2C, `JST1`) |
+| **I2C SCL** | - | **9** | SSD1306 Clock (Hardware I2C, `JST1`) |
+| **PD_PG** *(V3.2 only)* | - | **21** | CH224A Power-Good (active-low, pulled up to 3V3) |
 
 #### Lolin S2 Mini (ESP32-S2)
 
@@ -735,37 +753,9 @@ The firmware abstracts pin definitions via the `servoPins` array. The default co
 | **I2C SDA** | -           | **33** | SSD1306 Data (Hardware I2C)  |
 | **I2C SCL** | -           | **35** | SSD1306 Clock (Hardware I2C) |
 
-#### Sesame Distro Board V1 (ESP32-WROOM32)
+#### Sesame Distro Board V2 (Deprecated — Old Revision, Existing Owners Only)
 
-| Motor/Component   | Array Index | GPIO Pin     | Notes                        |
-| ----------------- | ----------- | ------------ | ---------------------------- |
-| Motor 0           | 0           | 15           | R1                           |
-| Motor 1           | 1           | 2            | R2                           |
-| Motor 2           | 2           | 23           | L1                           |
-| Motor 3           | 3           | 19           | L2                           |
-| Motor 4           | 4           | 4            | R4                           |
-| Motor 5           | 5           | 16           | R3                           |
-| Motor 6           | 6           | 17           | L3                           |
-| Motor 7           | 7           | 18           | L4                           |
-| **I2C SDA** | -           | **21** | SSD1306 Data (Hardware I2C)  |
-| **I2C SCL** | -           | **22** | SSD1306 Clock (Hardware I2C) |
-
-#### Sesame Distro Board V3 (ESP32-S3)
-
-| Motor/Component   | Array Index | GPIO Pin    | Notes                        |
-| ----------------- | ----------- | ----------- | ---------------------------- |
-| Motor 0           | 0           | 4           | R1                           |
-| Motor 1           | 1           | 5           | R2                           |
-| Motor 2           | 2           | 6           | L1                           |
-| Motor 3           | 3           | 7           | L2                           |
-| Motor 4           | 4           | 10          | R4                           |
-| Motor 5           | 5           | 11          | R3                           |
-| Motor 6           | 6           | 12          | L3                           |
-| Motor 7           | 7           | 13          | L4                           |
-| **I2C SDA** | -           | **8** | SSD1306 Data (Hardware I2C)  |
-| **I2C SCL** | -           | **9** | SSD1306 Clock (Hardware I2C) |
-
-#### Sesame Distro Board V2 (ESP32-S3)
+> *Old, unpredictable revision (deprecated). Do not order — use **V3.2** instead. Pinout kept for existing V2 owners.*
 
 | Motor/Component   | Array Index | GPIO Pin    | Notes                        |
 | ----------------- | ----------- | ----------- | ---------------------------- |
@@ -779,6 +769,23 @@ The firmware abstracts pin definitions via the `servoPins` array. The default co
 | Motor 7           | 7           | 18          | L4                           |
 | **I2C SDA** | -           | **8** | SSD1306 Data (Hardware I2C)  |
 | **I2C SCL** | -           | **9** | SSD1306 Clock (Hardware I2C) |
+
+#### Sesame Distro Board V1 (Deprecated — Old Revision, Existing Owners Only)
+
+> *Old, unpredictable revision (deprecated). Do not order — use **V3.2** or Lolin S2 Mini instead. Pinout kept for existing V1 owners.*
+
+| Motor/Component   | Array Index | GPIO Pin     | Notes                        |
+| ----------------- | ----------- | ------------ | ---------------------------- |
+| Motor 0           | 0           | 15           | R1                           |
+| Motor 1           | 1           | 2            | R2                           |
+| Motor 2           | 2           | 23           | L1                           |
+| Motor 3           | 3           | 19           | L2                           |
+| Motor 4           | 4           | 4            | R4                           |
+| Motor 5           | 5           | 16           | R3                           |
+| Motor 6           | 6           | 17           | L3                           |
+| Motor 7           | 7           | 18           | L4                           |
+| **I2C SDA** | -           | **21** | SSD1306 Data (Hardware I2C)  |
+| **I2C SCL** | -           | **22** | SSD1306 Clock (Hardware I2C) |
 
 ### Porting to Other ESP32 Variants
 

@@ -1,0 +1,42 @@
+﻿Item #,Designator,Qty,Manufacturer,Mfg Part #,Description/Value,Package/Footprint,Type,LCSC Part # (reference),Notes
+1,"BOOT,RST",2,HX (Shenzhen Hanxia),HX 3x4x2-2P-1.6N TACTILE SWITCH,"Tactile switch 3x4x2 mm, SMD, 2 pads",KEY-SMD_L4.0-W3.0-LS4.9-1,SMD,C49234124,
+2,C1,1,Zhaoqing Ruilong Electronics,E2821M010D120RL,"Aluminium electrolytic 820 uF 10 V, radial 8x12 mm, 3.5 mm pitch",CAP-TH_BD8.0-P3.50-D0.6-FD,Thru-Hole,C2898774,"polarised: + pad marked on silkscreen; approved alternate: Relon E2 series 820 uF 16 V, 8x12 mm, ESR <= 15 mOhm, 3.5 mm pitch"
+3,"C2,C7,C11,C18,C_MUX1,C_MUX2,C_MUX3",7,Samsung Electro-Mechanics,CL05B104KB54PNC,100nF,C0402,SMD,C307331,"equivalent allowed: same value, package, tolerance or better, dielectric, voltage rating or higher"
+4,C3,1,Samsung Electro-Mechanics,CL21B103KBANNNC,10nF,C0805,SMD,C1710,"equivalent allowed: same value, package, tolerance or better, dielectric, voltage rating or higher"
+5,C4,1,Samsung Electro-Mechanics,CL05B103KB5NNNC,10nF,C0402,SMD,C15195,"equivalent allowed: same value, package, tolerance or better, dielectric, voltage rating or higher"
+6,"C5,C10",2,Samsung Electro-Mechanics,CL05A105KA5NQNC,1uF,C0402,SMD,C52923,"equivalent allowed: same value, package, tolerance or better, dielectric, voltage rating or higher"
+7,C6,1,Samsung Electro-Mechanics,CL10B332KB8NNNC,3.3nF,C0603,SMD,C1613,"equivalent allowed: same value, package, tolerance or better, dielectric, voltage rating or higher"
+8,"C8,C9,C12,C13",4,Samsung Electro-Mechanics,CL21A226MAQNNNE,22uF,C0805,SMD,C45783,"equivalent allowed: same value, package, tolerance or better, dielectric, voltage rating or higher"
+9,C14NB,1,Samsung Electro-Mechanics,CL05A106MQ5NUNC,10uF,C0402,SMD,C15525,"equivalent allowed: same value, package, tolerance or better, dielectric, voltage rating or higher"
+10,C17,1,Samsung Electro-Mechanics,CL10A226MQ8NRNC,22uF,C0603,SMD,C59461,"equivalent allowed: same value, package, tolerance or better, dielectric, voltage rating or higher"
+11,C19,1,Fenghua Advanced Technology (FH),0402CG470J500NT,47pF,C0402,SMD,C1567,"equivalent allowed: same value, package, tolerance or better, dielectric, voltage rating or higher"
+12,C20,1,Fenghua Advanced Technology (FH),0402CG220J500NT,22pF,C0402,SMD,C1555,"equivalent allowed: same value, package, tolerance or better, dielectric, voltage rating or higher"
+13,CN1,1,XYECONN,XY-XH2.54-2A11-R,"Battery connector, XH-compatible 2-pin header, 2.5 mm pitch, vertical THT",CONN-TH_2P-P2.50_C9900022029,Thru-Hole,C22391422,
+14,D1,1,Jingdao Microelectronics,SS54,"Schottky diode 40 V 5 A (SS54), SMA",SMA_L4.4-W2.8-LS5.4-RD,SMD,C123946,polarised: cathode band marked on silkscreen
+15,JST1,1,JST,B4B-XH-A(LF)(SN),"JST XH 4-pin header, 2.5 mm pitch, vertical",JST-XH-4PIN-2.5,Thru-Hole,C144395,
+16,L1,1,APV (Shenzhen Apv Electronics),APH0630T4R7M,"Power inductor 4.7 uH, 7.0x6.6 mm",IND-SMD_L7.0-W6.6_APH0630,SMD,C5349705,
+17,LED1,1,KENTO,KT-0603R,Red LED 0603,LED0603-RD,SMD,C2286,polarised
+18,LED2,1,KENTO,KT-0603R,Red LED 0603,LED-SMD_L1.6-W0.8-R-RD,SMD,C2286,polarised
+19,"Q_BAT,Q_USB",2,Texas Instruments,CSD25402Q3A,CSD25402Q3A,VSONP-8_L3.1-W3.1-P0.65-LS3.5-BL,SMD,C111356,
+20,"R1,R13",2,UNI-ROYAL (Uniroyal Electronics),0402WGF4701TCE,4.7kΩ,R0402,SMD,C25900,"equivalent allowed: same value, package, tolerance or better, power rating or higher"
+21,R2,1,YAGEO,RT0603BRD0762KL,62kΩ,R0603,SMD,C136961,"servo-rail feedback (VSENSE divider): exact part, no substitution"
+22,"R3,R17",2,UNI-ROYAL (Uniroyal Electronics),0402WGF1001TCE,1kΩ,R0402,SMD,C11702,"equivalent allowed: same value, package, tolerance or better, power rating or higher"
+23,"R5,R15,R16",3,UNI-ROYAL (Uniroyal Electronics),0402WGF1002TCE,10kΩ,R0402,SMD,C25744,"equivalent allowed: same value, package, tolerance or better, power rating or higher"
+24,R6,1,FOJAN,FRC0603F4532TS,45.3kΩ,R0603,SMD,C2933224,"3V3 feedback: exact part, no substitution"
+25,"R7,R12",2,UNI-ROYAL (Uniroyal Electronics),0603WAF1002T5E,10kΩ,R0603,SMD,C25804,"feedback divider (R12 servo rail, R7 3V3): exact value 10 kOhm 1 %; approved alternate YAGEO RC0603FR-0710KL"
+26,R9,1,UNI-ROYAL (Uniroyal Electronics),0402WGF1003TCE,100kΩ,R0402,SMD,C25741,"equivalent allowed: same value, package, tolerance or better, power rating or higher"
+27,R11,1,UNI-ROYAL (Uniroyal Electronics),0603WAF2402T5E,24kΩ,R0603,SMD,C23352,"CH224A CFG1 24 kOhm, sets the 12 V USB-PD request (CH224 datasheet V2.1 Table 5-1): exact part, no substitution"
+28,R14,1,UNI-ROYAL (Uniroyal Electronics),0402WGF3302TCE,33kΩ,R0402,SMD,C25779,"equivalent allowed: same value, package, tolerance or better, power rating or higher"
+29,R18,1,UNI-ROYAL (Uniroyal Electronics),0402WGF2003TCE,200kΩ,R0402,SMD,C25764,"equivalent allowed: same value, package, tolerance or better, power rating or higher"
+30,R19,1,UNI-ROYAL (Uniroyal Electronics),0402WGF4702TCE,47kΩ,R0402,SMD,C25792,"equivalent allowed: same value, package, tolerance or better, power rating or higher"
+31,"S0,S1,S2,S3,S4,S5,S6,S7",8,HX (Shenzhen Hanxia),HX PH254-01-03-Z-L11.5 pcb pin header,"1x3 pin header 2.54 mm, vertical THT (servo connectors)",HDR-TH_3P-P2.54-V-M-1,Thru-Hole,C52016391,
+32,U1,1,Espressif Systems,ESP32-S3-WROOM-1-N16R8,ESP32-S3-WROOM-1(N16R8),WIRELM-SMD_ESP32-S3-WROOM-1,SMD,C2913202,
+33,U2,1,Texas Instruments,TPS54531DDA,TPS54531DDA,SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL-EP2.9,SMD,C544938,
+34,U3,1,Silergy,SY8120B1ABC,SY8120B1ABC,SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL,SMD,C88474,
+35,U4,1,APV (Shenzhen Apv Electronics),APH0420T4R7M,"Power inductor 4.7 uH, 4.4x4.2 mm (part named U4 on the board)",IND-SMD_L4.4-W4.2,SMD,C5349668,
+36,U7,1,Analog Devices,LTC4416EMS#PBF,LTC4416EMS#PBF,MSOP-10_L3.0-W3.0-P0.50-LS5.0-BL,SMD,C694754,
+37,U8,1,WCH (Nanjing Qinheng Microelectronics),CH224A,CH224A,ESSOP-10_L4.9-W3.9-P1.0-LS6.0-TL-EP,SMD,C42459160,"CH224A (LCSC C42459160) only: VBUS goes straight to pins 1 and 8 with no series resistors, so a CH224K or CH224Q is not a drop-in here; no substitution"
+38,USBC1,1,HRO Electronics (Korean Hroparts),TYPE-C-31-M-12,"USB Type-C receptacle, SMD contacts + THT shell pegs",USB-C_SMD-TYPE-C-31-M-12_1,Thru-Hole,C165948,mixed SMD/THT: shell pegs are through-hole
+39,"H3,H4",0,,,HOLE 1.5,HOLEHOLE,Thru-Hole,,"DNP: pads for the external power switch, no part"
+40,"TP1,TP2,TP3,TP4,TP5,TP6,TP7,TP8,TP9",0,,,T-1.6x1.6x0.5,TESTPOINT-SMD_L1.6-W1.6_C9900017411,SMD,,"DNP: bare test pad, no part"
+41,U6,0,,,EXPANSION HEADER,HEADER MALE 2.54-1*10,Thru-Hole,,"DNP: expansion header footprint, left unpopulated"
