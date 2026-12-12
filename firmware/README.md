@@ -11,6 +11,7 @@ This document provides technical information on the firmware architecture, contr
 
 - [How to Flash the Firmware](#how-to-flash-the-firmware)
 - [Network Configuration](#network-configuration--connectivity)
+  - [Right front paw joystick](#right-front-paw-joystick)
 - [API Reference](#api-reference)
   - [Legacy Web Endpoints](#legacy-web-endpoints)
   - [JSON API](#json-api-recommended-for-network-clients)
@@ -194,6 +195,18 @@ By default, the robot creates its own WiFi network:
 - **IP Address**: `192.168.4.1`
 
 Connect to this network and navigate to any website to access the captive portal control interface. If you're having trouble connecting, try changing the password to something custom in the code's `#define AP_PASS` section.
+
+### Right front paw joystick
+
+Connect to **Sesame-Controller** and open [the controller](http://192.168.4.1/) in Safari or another browser. The joystick works over HTTP with touch, a mouse or the arrow keys. It uses no phone sensors.
+
+1. With the robot idle on a level surface, tap **Control right paw**. Sesame lowers its rear, then lifts the front right leg.
+2. Drag horizontally to swing the hip (R1, 90–180°) and vertically to raise or lower the leg (R3, 0–180°). Each corner of the square gives full travel on both axes at once. Release to center the paw at 135° and 90° while seated.
+3. Tap **Stand up** or **STOP ALL** to lower the paw and stand. Wait for the feet to settle before starting another movement.
+
+The client sends a stop when the page becomes hidden. If updates stop arriving, the firmware starts returning to standing after 1.2 seconds. The pose targets in `paw-control.h` are provisional. Check balance, servo trim and clearance on your build during the first run.
+
+The controller uses form-encoded `POST /api/paw` requests. Send `op=start` to reserve the joystick and receive a session ID. Send `op=aim&session=<id>&x=0&y=0` to enter the pose. Both axes accept integers from −100 to 100. Keep sending the current target even when stationary. Send `op=stop&session=<id>` to finish. A busy robot or expired session returns HTTP 409.
 
 ### Set WiFi from the Web Interface (no re-flash)
 
