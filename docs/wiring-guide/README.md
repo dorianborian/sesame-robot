@@ -9,7 +9,7 @@ Complete wiring guides for the Sesame Robot.
 The project supports multiple wiring strategies that suit different build constraints:
 
 - **Lolin S2 Mini / hand wiring (RECOMMENDED FOR DIY BUILDS):** Uses a Lolin S2 Mini, loose headers, and point-to-point wiring. It is the lowest-cost option, easy to source, supports USB-C PD for tethered power, but demands patience to keep the harness tidy and leaves less room for mistakes. **Critical: Use 30AWG wire for data lines and 22AWG for power—larger gauge wire will make assembly nearly impossible.**
-- **Sesame Distro Board V3.2 (CURRENT / INCLUDED IN NEW BUILD KITS):** The current, fixed custom PCB with ESP32-S3, CH224A USB-C PD 12V, safe ideal-diode power-path switching, servo buck UVLO, and onboard Bambu Lab 14500 battery support. Pre-flashed and included with new Sesame Build Kits. Advanced to hand-solder; PCBWay assembly is recommended if ordering separately (see [hardware/pcb/README.md](../../hardware/pcb/README.md)).
+- **Sesame Distro Board V3.2 (CURRENT / INCLUDED IN NEW BUILD KITS):** The current, fixed custom PCB with ESP32-S3, onboard servo & logic buck converters, and onboard Bambu Lab 14500 battery support. Pre-flashed and included with new Sesame Build Kits. Advanced to hand-solder; easily orderable assembled via the [PCBWay Shared Project Page](https://www.pcbway.com/project/shareproject/Sesame_Distro_Board_V3_377de6fe.html) (see [hardware/pcb/README.md](../../hardware/pcb/README.md)).
 - **Old Distro Board Revisions — DO NOT BUY / ORDER (UNPREDICTABLE):**
   - **V3.1 & V3.0 (Non-Functional / Experimental):** Old revisions with severe electrical/layout flaws (reversed power-path FETs, underrated caps, broken ground return, missing UVLO; V3.0 also has USB data interference and reversed battery polarity).
   - **V2 (Deprecated):** Old revision limited to tethered USB-C power due to severe battery brownouts.
@@ -95,9 +95,7 @@ The **Sesame Distro Board V3.2** eliminates nearly all point-to-point harness wi
 - **OLED Display (`JST1`):** Connect the 4-pin JST-XH OLED cable to `JST1`. Pin labels are printed on the underside of the PCB: **`SDA`**, **`SCL`**, **`3V3`**, **`GND`** (wired to ESP32-S3 GPIO 8 / 9).
 - **Battery (`CN1`):** Plug the Bambu Lab 14500 7.4V 800mAh Li-ion battery (or equivalent 2S pack) into the 2-pin XH2.54 header `CN1`, matching the **`- BAT +`** silkscreen polarity.
 - **Power Switch (`POWER SW` — `H3`/`H4`):** Solder the two leads from the top-cover rocker switch to the `POWER SW` pads (`H3` and `H4`) on the board so the switch cleanly disconnects battery power.
-- **USB-C Power & Flashing (`USBC1`):**
-  - Plug into a **12V-capable USB-C PD charger** for tethered robot operation (the red `LED2` indicator lights up when a PD contract is active, readable in firmware on `GPIO21`).
-  - Plug into a standard PC USB port to flash firmware — V3.2's servo-buck UVLO keeps the servo rail safely off on 5V USB so it won't brown out your computer's USB port.
+- **USB-C Flashing (`USBC1`):** Plug into a standard PC USB port to flash firmware — V3.2's servo-buck UVLO keeps the servo rail safely off on 5V USB so it won't brown out your computer's USB port.
 - **Expansion Header (`U6`, optional):** Unpopulated 1×10 2.54 mm header with pinout labeled on the underside (`3V3`, `GND`, `5VS`, `IO1`, `IO2`, `IO3`, `IO14`, `IO47`, `IO48`, `IO45`).
 
 > [!NOTE]

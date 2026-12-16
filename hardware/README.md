@@ -3,7 +3,7 @@
 All mechanical and electrical source files for the Sesame Robot live here. The hardware stack supports multiple build paths:
 
 - **Hand-wired / Lolin S2 Mini build** for simple protoboard construction (recommended for DIY builds).
-- **Custom Sesame Distro Board V3.2 build (Current)** — the only recommended custom PCB revision. Full SMD design with ESP32-S3, CH224A USB-C PD 12V, fixed ideal-diode power-path switching, servo buck UVLO, and onboard connector for the Bambu Lab 14500 battery (included pre-flashed in new Sesame Build Kits).
+- **Custom Sesame Distro Board V3.2 build (Current)** — the only recommended custom PCB revision. Full SMD design with ESP32-S3, onboard servo & logic buck converters, fixed power-path protection, servo buck UVLO, and onboard connector for the Bambu Lab 14500 battery. Easily orderable via the [PCBWay Shared Project Page](https://www.pcbway.com/project/shareproject/Sesame_Distro_Board_V3_377de6fe.html) (or included pre-flashed in new Sesame Build Kits).
 - **Old Distro Board Revisions — DO NOT ORDER (Unpredictable):**
   - **V3.1 & V3.0 (Non-Functional / Experimental):** Old revisions with critical hardware defects (reversed power-path FETs, underrated capacitors, broken ground return, missing UVLO; V3.0 also has USB data interference and reversed battery polarity).
   - **V2 (Deprecated):** Old revision plagued with battery brownouts (effectively USB-only unless bypassing the buck converter).

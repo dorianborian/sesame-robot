@@ -183,7 +183,7 @@ Before dropping hardware in, trim or bundle any stray wires so nothing can flop 
 **For Distro Board V3.2 (Current / New Build Kits):**
 If you are using a **Sesame Distro Board V3.2** from a new Build Kit, it comes **pre-flashed** with the Sesame firmware! There is no need to plug into a computer and use Arduino IDE to flash firmware. *(If you ordered a V3.2 board directly from PCBWay, flash it first following [firmware/README.md](../../firmware/README.md).)*
 
-1. **Power Up:** Plug the board into a 12V-capable USB-C PD power supply (fast phone/laptop PD chargers work great) or power it via a charged Bambu Lab 14500 7.4V battery.
+1. **Power Up:** Power the board with a charged Bambu Lab 14500 7.4V battery connected to `CN1` and turn on the power switch.
 
 > [!WARNING]
 > **Using an Old Distro Board Revision (V3.1, V3.0, or V2)?**

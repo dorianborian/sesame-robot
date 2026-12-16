@@ -41,7 +41,7 @@ Every part required to assemble Sesame is cataloged here. Pick the wiring strate
 
 | Item | Qty | Notes | Source |
 | --- | --- | --- | --- |
-| Sesame Distro Board V3.2 PCB | 1 | Fully SMD design (ESP32-S3, CH224A 12V USB-C PD, fixed power-path switching, onboard XH2.54 battery header). Order with PCBWay assembly service using the `distro-v3.2/` files. See [ordering guide](/hardware/pcb/README.md) | [GitHub](/hardware/pcb/README.md) |
+| Sesame Distro Board V3.2 PCB | 1 | Fully SMD design (ESP32-S3, onboard buck converters, onboard XH2.54 battery header for the Bambu Lab 14500 battery). Easily order assembled directly from the [PCBWay Shared Project Page](https://www.pcbway.com/project/shareproject/Sesame_Distro_Board_V3_377de6fe.html), or upload the `distro-v3.2/` files manually. See [ordering guide](/hardware/pcb/README.md#how-to-order-sesame-distro-board-v32) | [PCBWay](https://www.pcbway.com/project/shareproject/Sesame_Distro_Board_V3_377de6fe.html) / [GitHub](/hardware/pcb/README.md) |
 
 ## Wiring Option C – Sesame Distro Board V1 / ESP32-DevKitC-32E (Deprecated — Old Revision)
 
@@ -92,7 +92,7 @@ Print the 11-part part set outlined in [printing/README.md](../printing/README.m
 
 - Sesame needs at least 5 V at 3 A available at the rails. 
 - **Lolin S2 Mini:** Can be powered via USB-C PD (5V/3A capable) for tethered operation, or via battery + buck converter.
-- **Distro Board V3.2 (Current):** Supports both **USB-C PD 12V** (via onboard CH224A) for tethered operation AND **2S Li-ion battery** (Bambu Lab 14500 7.4V via `CN1` + `POWER SW` pads) with safe ideal-diode power-path switching and onboard buck converters. Included in new Sesame Build Kits.
+- **Distro Board V3.2 (Current):** Powered by a **2S Li-ion battery** (Bambu Lab 14500 7.4V via `CN1` + `POWER SW` pads) with onboard buck converters for the servos and logic. Included in new Sesame Build Kits.
 - **Old Distro Board Revisions — Unpredictable (V3.1 & V3.0 Non-Functional/Experimental; V2 & V1 Deprecated):** Do **not** order these for new builds. If you already own one, check [hardware/pcb/README.md](../pcb/README.md) before applying power (never connect battery + 12V USB-C PD simultaneously on V3.0/V3.1; V2 is USB-only due to battery brownouts; V1 cannot run on tethered USB-C and requires battery + buck).
 - When battery powering a DIY/V1 build, route the pack through the rocker switch and buck converter before it touches the rails, mirroring the schematic in [docs/wiring-guide/README.md](../../docs/wiring-guide/README.md).
 - **Never cut the factory battery connector off the pack.** Instead, use the onboard XH2.54 header on **V3.2** or create adapter pigtails using XT30 / JST RCY / XH2.54 leads so the pack remains chargeable.

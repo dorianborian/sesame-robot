@@ -12,7 +12,7 @@ Electronic schematics, PCB designs, and assembly files for the Sesame Robot Proj
 
 | Revision | Status | Recommendation | Summary |
 | :--- | :--- | :--- | :--- |
-| **[V3.2](#sesame-distro-board-v32-current)** | **Current** | **Use this for all new PCB builds** | Complete electrical & layout overhaul (CH224A 12V USB-C PD, fixed power-path FETs, proper capacitor ratings, servo buck UVLO, verified continuous ground plane, 16/16 verification checks passing). |
+| **[V3.2](#sesame-distro-board-v32-current)** | **Current** | **Use this for all new PCB builds** | Complete electrical & layout overhaul (fixed power-path FETs, proper capacitor ratings, servo buck UVLO, verified continuous ground plane, reliable 2S battery operation, 16/16 verification checks passing). |
 | **[V3.1](#sesame-distro-board-v31-non-functionalexperimental-old-revision)** | **Non-Functional / Experimental** *(Old Rev)* | **DO NOT ORDER** — docs kept for existing owners only | Unpredictable. Reversed power-path FETs (back-feeds battery onto USB-C & pushes ~11V into 2S battery on 12V PD), underrated 6.3V caps on 12.6V rail, broken servo-buck feedback ground island, floating buck EN, poor ground stitching. |
 | **[V3.0](#sesame-distro-board-v30-non-functionalexperimental-old-revision)** | **Non-Functional / Experimental** *(Old Rev)* | **DO NOT ORDER** — docs kept for existing owners only | Unpredictable. Has all V3.1 flaws **plus** USB data-line interference (constant disconnects / boot loops) and reversed battery connector polarity. |
 | **[V2](#sesame-distro-board-v2-deprecated-old-revision)** | **Deprecated** *(Old Rev)* | **DO NOT ORDER** — docs kept for existing owners only | Unpredictable on battery power (severe buck converter brownouts); effectively restricted to tethered USB-C unless bypassing the buck converter manually. |
@@ -30,14 +30,15 @@ Electronic schematics, PCB designs, and assembly files for the Sesame Robot Proj
 
 The **Sesame Distro Board V3.2** is the current, production-ready revision of the custom Sesame controller board. It is a full electrical, component, and PCB-layout redesign of the V3 platform that resolves the critical power, grounding, and manufacturing defects found in the experimental V3.0 and V3.1 boards.
 
+> [!TIP]
+> **Easy One-Click Order on PCBWay:** You can easily buy the **Sesame Distro Board V3.2** directly from the **[PCBWay Shared Project Page](https://www.pcbway.com/project/shareproject/Sesame_Distro_Board_V3_377de6fe.html)** — all V3.2 fabrication and assembly files are pre-loaded, so you don't need to upload Gerbers, BOM, or CPL files manually. See [How to Order Sesame Distro Board V3.2](#how-to-order-sesame-distro-board-v32) below for details.
+
 ### Key Features & Improvements Over Earlier Revisions
 
 - **Processor:** `ESP32-S3-WROOM-1-N16R8` (Wi-Fi, native USB-C, 16 MB Flash / 8 MB PSRAM) with onboard `BOOT` and `RST` tactile switches.
-- **Upgraded USB-C PD 12V (`WCH CH224A`):** Migrated from CH224K to the **CH224A** PD sink controller (`U8`) with direct VBUS sensing (removing the overstressed V3.1 series resistors) and a dedicated 24 kΩ `CFG1` resistor (`R11`) to negotiate 12V USB-C PD.
-- **Observable PD Power-Good (`PD_PG`):** Added a red PD status indicator (`LED2`) and connected the open-drain `PD_PG` signal to **ESP32-S3 `GPIO21` (`IO21`)** so firmware can detect when a 12V PD contract is active.
-- **Fixed Power-Path Ideal Diodes (`LTC4416` + `CSD25402Q3A`):** Corrected the reversed P-FET drain/source pinout present on V3.0/V3.1. Seamlessly and safely switches between USB-C PD and 2S Li-ion battery power without back-feeding voltage into USB-C or overcharging the battery.
+- **Fixed Power-Path Protection (`LTC4416` + `CSD25402Q3A`):** Corrected the reversed P-FET drain/source pinout present on V3.0/V3.1, preventing voltage from back-feeding between the 2S Li-ion battery and the USB-C port.
 - **Battery & Switch Integration:** Onboard vertical 2-pin XH2.54 battery header (`CN1`, clearly labeled `- BAT +`) designed for the **Bambu Lab 14500 7.4V 800mAh Li-ion battery**, plus `POWER SW` solder pads (`H3`/`H4`) for the external rocker switch.
-- **Servo Buck Converter with UVLO (`TPS54531DDA`, ~5.76V):** Added an enable UVLO divider (`R18`/`R19`: enables at ~6.37V, disables at ~5.77V) so the servo rail stays off on 5V USB until 12V PD or a 2S battery is present, preventing dropout and USB overload. Re-routed with an unbroken top-side ground return and 80 mil servo power rail along `S0`–`S7`.
+- **Servo Buck Converter with UVLO (`TPS54531DDA`, ~5.76V):** Added an enable UVLO divider (`R18`/`R19`: enables at ~6.37V, disables at ~5.77V) so the servo rail stays off on 5V USB and enables on 2S battery power, preventing dropout and USB overload. Re-routed with an unbroken top-side ground return and 80 mil servo power rail along `S0`–`S7`.
 - **3.3V Logic Buck (`SY8120B1ABC`, ~3.32V):** Added a 22 pF feed-forward capacitor (`C20`) for load transient stability and dedicated feedback resistor reels (`R7`/`R12`).
 - **Properly Rated Passives:** Replaced all underrated 6.3V capacitors on high-voltage rails with **22 µF 25V X5R 0805** (`C8`, `C9`, `C12`, `C13`) and **100 nF 50V X7R** / **1 µF 25V X5R** decoupling caps throughout.
 - **Full Re-Route & Verified Ground Plane:** Re-routed from scratch with 71 ground stitching vias (up from 3 on V3.1), 0.6/0.3 mm vias, PCBWay DFM assembly clearances, zero vias in SMD pads, and a single continuous low-impedance ground plane. Passes **16 / 16** automated verification checks (vs. 3 / 16 on V3.1).
@@ -227,7 +228,8 @@ Archived files in [`distro-v1/`](distro-v1/):
 
 This project was sponsored by [PCBWay](https://www.pcbway.com/), who manufactured the custom distro boards. PCBWay offers high-quality PCB fabrication and turnkey SMT/THT assembly services with fast turnaround times and responsive engineering support.
 
-- **PCB Assembly (Recommended for V3.2):** Upload the V3.2 Gerber, PCBWay BOM, and PCBWay CPL files for fully assembled boards.
+- **PCBWay Shared Project Page (Easiest for V3.2):** Order directly from the [Sesame Distro Board V3.2 PCBWay Shared Project Page](https://www.pcbway.com/project/shareproject/Sesame_Distro_Board_V3_377de6fe.html) with all fabrication and assembly files pre-loaded.
+- **PCB Assembly (Manual Upload):** Upload the V3.2 Gerber, PCBWay BOM, and PCBWay CPL files for fully assembled boards.
 - **PCB Fabrication:** Upload Gerber files to get bare boards manufactured (only recommended if you have hot-air/reflow equipment and advanced SMD soldering experience).
 
 <img src="pcbs.png" alt="pcbs-from-pcbway" width="70%">
@@ -237,9 +239,15 @@ This project was sponsored by [PCBWay](https://www.pcbway.com/), who manufacture
 ## How to Order Sesame Distro Board V3.2
 
 > [!WARNING]
-> **Always verify you are ordering V3.2.** Do not use old PCBWay shared links or files from `distro-v3.1/`, `distro-v2/`, or `distro-v1/` — those older revisions are non-functional/experimental or deprecated.
+> **Always verify you are ordering V3.2.** Use the official V3.2 PCBWay shared project page below or the files in `distro-v3.2/`. Do not use files from `distro-v3.1/`, `distro-v2/`, or `distro-v1/` — those older revisions are non-functional/experimental or deprecated.
 
-### Option 1: PCBWay Turnkey Assembly (Recommended for DIY Orders)
+### Option 1: One-Click Order via PCBWay Shared Project Page (Easiest / Recommended)
+
+1. Go to the **[Sesame Distro Board V3.2 PCBWay Shared Project Page](https://www.pcbway.com/project/shareproject/Sesame_Distro_Board_V3_377de6fe.html)**.
+2. Click **Add to Cart** (with PCB Assembly enabled) — the V3.2 Gerber, BOM, and CPL files are already pre-loaded, so you don't have to upload anything manually.
+3. Review the quote and place your order.
+
+### Option 2: Manual PCBWay Turnkey Assembly Upload
 
 1. Go to [PCBWay's PCB Assembly service](https://www.pcbway.com/pcb-assembly.html).
 2. Upload the **Gerber file**: [`distro-v3.2/Gerber_Sesame-Distro-Board-V3.2.zip`](distro-v3.2/Gerber_Sesame-Distro-Board-V3.2.zip).
@@ -248,6 +256,6 @@ This project was sponsored by [PCBWay](https://www.pcbway.com/), who manufacture
 5. Confirm board specifications (2-layer FR-4, 1 oz copper) and ensure PCBWay respects the **no-substitution** BOM notes — especially **`U8` = `WCH CH224A` (`C42459160`)**, **`R2`**, **`R6`**, **`R7`/`R12`**, and **`R11`** — and leaves DNP items (`H3`/`H4`, `TP1`–`TP9`, `U6`) unpopulated.
 6. Approve the DFM/placement review and place your order.
 
-### Option 2: Pre-Assembled Units
+### Option 3: Pre-Assembled Units
 
 Check [Full Contact Engineering](https://fullcontactengineering.com/products/sesame-distro-board-v3-pcb) for pre-assembled, pre-flashed **V3.2** stock availability (confirm the listing specifies **V3.2** before purchasing).

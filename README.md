@@ -55,10 +55,10 @@ Follow these steps to build your own Sesame Robot:
 
 ### 1. Gather Parts 
 Check the **[Bill of Materials (BOM)](hardware/bom/README.md)** for a complete list of required electronics and hardware.
-*   Microcontroller: **Lolin S2 Mini** (recommended for DIY hand-wired builds) or **[Sesame Distro Board V3.2](hardware/pcb/README.md)** (Current PCB revision — pre-flashed in new kits, supports USB-C PD 12V and the Bambu Lab 14500 battery).
+*   Microcontroller: **Lolin S2 Mini** (recommended for DIY hand-wired builds) or **[Sesame Distro Board V3.2](hardware/pcb/README.md)** (Current PCB revision — easily orderable via the [PCBWay Shared Project Page](https://www.pcbway.com/project/shareproject/Sesame_Distro_Board_V3_377de6fe.html), or pre-flashed in new kits; powered by the Bambu Lab 14500 battery).
     *   *Old Distro Board Revisions (DO NOT ORDER):* **V3.1 & V3.0** are **non-functional / experimental**, and **V2 & V1** are **deprecated**. These older revisions are **unpredictable** — always use **V3.2** for new PCB builds. If you already bought an older board, archived documentation remains in [hardware/pcb/README.md](hardware/pcb/README.md) so you can still try to make it work.
 *   Actuators: 8x 180 Degree MG90 Servos
-*   Power: 5V 3A source (USB-C PD 12V for Distro Board V3.2, 5V/3A USB-C PD for S2 Mini, or battery + buck converter; see BOM for the Bambu Lab 14500 7.4V 800mAh Li-ion Battery option)
+*   Power: 5V 3A source (Bambu Lab 14500 7.4V 800mAh Li-ion Battery for Distro Board V3.2; 5V/3A USB-C PD or battery + buck converter for S2 Mini; see BOM for details)
 
 ### 2. Print Parts 
 Download the STLs and follow the **[Printing Guide](hardware/printing/README.md)**.
