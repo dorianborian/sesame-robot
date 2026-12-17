@@ -9,6 +9,7 @@
 #include "face-bitmaps.h"
 #include "movement-sequences.h"
 #include "captive-portal.h"
+#include "paw-control.h"
 
 // --- Access Point Configuration ---
 // This is the network the Robot will create
@@ -194,6 +195,7 @@ const FaceFpsEntry faceFpsEntries[] = {
 
 
 // Prototypes
+void writeServoAngle(uint8_t channel, int angle);
 void setServoAngle(uint8_t channel, int angle);
 void updateFaceBitmap(const unsigned char* bitmap);
 void setFace(const String& faceName);
@@ -229,7 +231,67 @@ void handleRoot() {
   server.send(200, "text/html", index_html);
 }
 
+// The token prevents updates from an old tab taking over a new session.
+String pawSession;
+bool inMainRequest = false;
+
+bool parsePawAxis(const String& text, int& value) {
+  const unsigned int first = text.startsWith("-") ? 1 : 0;
+  if (text.length() <= first || text.length() > first + 3) return false;
+  for (unsigned int i = first; i < text.length(); ++i) {
+    if (text[i] < '0' || text[i] > '9') return false;
+  }
+  value = text.toInt();
+  return value >= -100 && value <= 100;
+}
+
+void handlePaw() {
+  const String op = server.arg("op");
+  const uint32_t now = millis();
+  PawControl::expire(now);
+  if (op == "start") {
+    // Animations also service HTTP inside their delay loops.
+    if (!inMainRequest || currentCommand.length() || PawControl::busy()) {
+      server.send(409, "text/plain", "Robot busy");
+      return;
+    }
+    pawSession = String(esp_random(), HEX);
+    PawControl::start(now);
+    server.send(200, "text/plain", pawSession);
+    return;
+  }
+  if (!PawControl::receiving() || server.arg("session") != pawSession) {
+    server.send(409, "text/plain", "Session ended");
+    return;
+  }
+  if (op == "stop") {
+    PawControl::stop();
+  } else {
+    int x, y;
+    if (op != "aim" || !parsePawAxis(server.arg("x"), x) || !parsePawAxis(server.arg("y"), y)) {
+      server.send(400, "text/plain", "Expected two axes from -100 to 100");
+      return;
+    }
+    if (PawControl::phase == PawControl::Waiting) {
+      recordInput();
+      exitIdle();
+      setFaceWithMode("wave", FACE_ANIM_LOOP);
+    }
+    PawControl::aim(now, x, y);
+  }
+  server.send(200, "text/plain", "OK");
+}
+
 void handleCommandWeb() {
+  if (PawControl::busy()) {
+    if (server.hasArg("stop")) {
+      PawControl::stop();
+      server.send(200, "text/plain", "OK");
+    } else {
+      server.send(409, "text/plain", "Stop paw control first");
+    }
+    return;
+  }
   // We send 200 OK immediately so the web browser doesn't hang waiting for animation to finish
   if (server.hasArg("pose")) {
     currentCommand = server.arg("pose");
@@ -363,6 +425,11 @@ void handleApiCommand() {
     Serial.println(command);
   }
   
+  if (PawControl::busy() && !faceOnly && command != "stop") {
+    server.send(409, "application/json", "{\"error\":\"Stop paw control first\"}");
+    return;
+  }
+
   // Set face if provided
   if (face.length() > 0) {
     setFace(face);
@@ -377,6 +444,7 @@ void handleApiCommand() {
   
   // Execute command
   if (command == "stop") {
+    PawControl::stop();
     currentCommand = "";
     recordInput();
     server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command stopped\"}");
@@ -719,6 +787,7 @@ void setup() {
   // API endpoints for network communication
   server.on("/api/status", handleGetStatus);
   server.on("/api/command", handleApiCommand);
+  server.on("/api/paw", HTTP_POST, handlePaw);
 
   // WiFi provisioning endpoints (runtime network setup from the web UI)
   server.on("/api/wifi/scan", handleWifiScan);
@@ -755,11 +824,19 @@ void loop() {
   // Process DNS requests for captive portal
   dnsServer.processNextRequest();
   
+  inMainRequest = true;
   server.handleClient();
+  inMainRequest = false;
   updateWifiSetup();
   updateAnimatedFace();
   updateIdleBlink();
   updateWifiInfoScroll();
+
+  if (PawControl::busy()) {
+    PawControl::tick(millis(), writeServoAngle);
+    if (!PawControl::busy()) enterIdle();
+    return;
+  }
 
   if (currentCommand != "") {
     String cmd = currentCommand;
@@ -1050,10 +1127,14 @@ void updateIdleBlink() {
 }
 
 // ====== HELPERS ======
+void writeServoAngle(uint8_t channel, int angle) {
+  servos[channel].write(constrain(angle + servoSubtrim[channel], 0, 180));
+}
+
 void setServoAngle(uint8_t channel, int angle) { 
   if (channel < 8) {
-    int adjustedAngle = constrain(angle + servoSubtrim[channel], 0, 180);
-    servos[channel].write(adjustedAngle);
+    PawControl::position[channel] = angle;
+    writeServoAngle(channel, angle);
     delayWithFace(motorCurrentDelay);
   }
 }

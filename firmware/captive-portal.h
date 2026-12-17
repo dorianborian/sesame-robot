@@ -134,6 +134,45 @@ const char index_html[] PROGMEM = R"rawliteral(
       visibility: hidden; 
     }
     
+    .dpad[hidden], #pawStatus:empty { display: none; }
+    #pawToggle {
+      width: 100%;
+      color: var(--content-color);
+      background: #252525;
+      border: 1px solid var(--content-color);
+      font-weight: 600;
+    }
+    #pawStatus, #pawHint { font-size: 14px; margin: 0; color: #ccc; }
+    #pawHint { margin-top: 12px; }
+    #pawStick {
+      position: relative;
+      width: min(58vw, 220px);
+      aspect-ratio: 1;
+      margin: auto;
+      border-radius: 16px;
+      border: 2px solid #555;
+      color: var(--content-color);
+      background: linear-gradient(145deg, #292929, #191919);
+      box-shadow: inset 0 3px 10px #0008;
+      touch-action: none;
+      cursor: grab;
+    }
+    #pawStick:active { cursor: grabbing; border-color: currentColor; }
+    #pawStick:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    #pawStick svg { width: 100%; pointer-events: none; }
+    #pawKnob {
+      position: absolute;
+      width: 32%;
+      height: 32%;
+      top: 34%;
+      left: 34%;
+      pointer-events: none;
+      border-radius: 14px;
+      background: linear-gradient(145deg, var(--content-color), var(--content-color-darker));
+      box-shadow: inset 0 2px 3px #fff5, 0 5px 10px #0009;
+    }
+    button:disabled { opacity: .45; cursor: default; }
+
     /* Pose Grid */
     .grid { 
       display: grid; 
@@ -369,7 +408,7 @@ const char index_html[] PROGMEM = R"rawliteral(
     <div class="section-column">
       <!-- Movement Control Section -->
       <div class="section">
-    <div class="section-title">Movement Control</div>
+    <div id="movementTitle" class="section-title">Movement Control</div>
     <div class="dpad-container">
       <div class="dpad">
         <div class="spacer"></div>
@@ -380,6 +419,20 @@ const char index_html[] PROGMEM = R"rawliteral(
         <button onmousedown="move('backward')" onmouseup="stop()" ontouchstart="move('backward')" ontouchend="stop()">&#9660;</button>
         <button onmousedown="move('right')" onmouseup="stop()" ontouchstart="move('right')" ontouchend="stop()">&#9654;</button>
       </div>
+      <div id="pawPanel" hidden>
+        <div id="pawStick" tabindex="0" role="group" aria-label="Right front paw joystick" aria-describedby="pawHint">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <rect x="32" y="32" width="136" height="136" rx="4" fill="none" stroke="#555" stroke-dasharray="2 6"/>
+            <path d="M100 32V168 M32 100H168" stroke="#454545"/>
+            <path d="M92 24l8-8 8 8 M92 176l8 8 8-8 M24 92l-8 8 8 8 M176 92l8 8-8 8"
+              fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div id="pawKnob"></div>
+        </div>
+        <p id="pawHint">Drag to wave. Release to center.</p>
+      </div>
+      <button id="pawToggle" aria-expanded="false" aria-controls="pawPanel">Control right paw</button>
+      <div id="pawStatus" role="status"></div>
       <button class="btn-stop-all" onclick="stop()">STOP ALL</button>
     </div>
   </div>
@@ -411,7 +464,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       <!-- Settings & Status Section -->
       <div class="section">
         <div class="section-title">System</div>
-        <button class="btn-settings" onclick="openSettings()">Settings</button>
+        <button id="settingsButton" class="btn-settings" onclick="openSettings()">Settings</button>
         <div style="margin-top: 15px;">
           <div id="gamepadStatus" class="gamepad-status">Gamepad disconnected</div>
         </div>
@@ -587,7 +640,7 @@ function updateQueueStatus() {
 }
 
 function canSendCommand() {
-  return commandQueue < MAX_COMMANDS;
+  return !paw.running() && commandQueue < MAX_COMMANDS;
 }
 
 function incrementQueue() {
@@ -618,6 +671,143 @@ function lockMotors(duration = 3000) {
   }, duration);
 }
 
+// Keep only the latest joystick position and at most one aim request in flight.
+const paw = (() => {
+  const toggle = document.getElementById('pawToggle');
+  const panel = document.getElementById('pawPanel');
+  const status = document.getElementById('pawStatus');
+  const stick = document.getElementById('pawStick');
+  const knob = document.getElementById('pawKnob');
+  let active = null, pointer = null, x = 0, y = 0;
+
+  // Independent limits let each corner reach full travel on both axes.
+  function axis(value) {
+    // Keep the other axis neutral despite pixel rounding near its center.
+    if (Math.abs(value) < 0.02) return 0;
+    return Math.round(100 * Math.max(-1, Math.min(1, value)));
+  }
+  const travel = () => (stick.clientWidth - knob.offsetWidth) / 2;
+
+  function setTarget(dx, dy) {
+    x = axis(dx);
+    y = axis(dy);
+    const distance = travel() / 100;
+    knob.style.transform = `translate(${x * distance}px, ${-y * distance}px)`;
+  }
+
+  function drag(e) {
+    if (pointer !== e.pointerId) return;
+    const box = stick.getBoundingClientRect();
+    const limit = travel();
+    setTarget((e.clientX - box.left - box.width / 2) / limit,
+              (box.top + box.height / 2 - e.clientY) / limit);
+  }
+
+  const held = new Set();
+  function center() {
+    held.clear();
+    pointer = null;
+    setTarget(0, 0);
+  }
+
+  stick.onpointerdown = e => {
+    if (pointer !== null || e.button !== 0) return;
+    held.clear();
+    stick.setPointerCapture(e.pointerId);
+    pointer = e.pointerId;
+    drag(e);
+  };
+  stick.onpointermove = drag;
+  stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = e => {
+    if (pointer === e.pointerId) center();
+  };
+  stick.onkeydown = stick.onkeyup = e => {
+    if (pointer !== null || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    if (e.type === 'keydown') held.add(e.key);
+    else held.delete(e.key);
+    setTarget(held.has('ArrowRight') - held.has('ArrowLeft'),
+              held.has('ArrowUp') - held.has('ArrowDown'));
+  };
+  stick.onblur = () => { if (pointer === null) center(); };
+
+  async function post(params) {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 900);
+    try {
+      const res = await fetch('/api/paw', {
+        method: 'POST', body: new URLSearchParams(params), signal: abort.signal
+      });
+      if (!res.ok) throw new Error(res.status === 409 ? 'busy' : 'offline');
+      return await res.text();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function release(session) {
+    if (!session) return;
+    fetch('/api/paw', {
+      method: 'POST', body: new URLSearchParams({op: 'stop', session}), keepalive: true
+    }).catch(() => {}); // Firmware also times out without fresh targets.
+  }
+
+  function display(running, message) {
+    panel.hidden = !running;
+    document.querySelector('.dpad').hidden = running;
+    document.getElementById('movementTitle').textContent = running ? 'Right front paw' : 'Movement Control';
+    toggle.textContent = running ? 'Stand up' : 'Control right paw';
+    toggle.setAttribute('aria-expanded', String(running));
+    status.textContent = message;
+    document.querySelectorAll('.grid button, #settingsButton').forEach(b => b.disabled = running);
+  }
+
+  function finish(message = '') {
+    if (!active) return;
+    clearInterval(active.timer);
+    release(active.session);
+    active = null;
+    center();
+    display(false, message);
+  }
+
+  async function sendTarget(run) {
+    if (run !== active || run.pending) return;
+    const now = performance.now();
+    if (x === run.x && y === run.y && now - run.sent < 300) return;
+    Object.assign(run, {pending: true, x, y, sent: now});
+    try {
+      await post({op: 'aim', session: run.session, x, y});
+    } catch (e) {
+      if (run === active) finish('Paw control stopped. Check the connection.');
+    } finally {
+      run.pending = false;
+    }
+  }
+
+  toggle.onclick = async () => {
+    if (active) return finish();
+    const run = active = {};
+    display(true, 'Connecting…');
+    center();
+    try {
+      run.session = await post({op: 'start'});
+      if (!/^[0-9a-f]{1,8}$/i.test(run.session)) throw new Error('Invalid session');
+      if (active !== run) return release(run.session);
+      status.textContent = '';
+      run.timer = setInterval(() => sendTarget(run), 80);
+      sendTarget(run);
+    } catch (e) {
+      if (active === run) finish(e.message === 'busy' ? 'Robot busy. Try again when idle.' : 'Check the robot connection.');
+    }
+  };
+
+  window.addEventListener('pagehide', () => finish());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
+  window.addEventListener('offline', () => finish('Connection lost.'));
+  return { finish, running: () => !!active };
+})();
+
 function move(dir) { 
   if (!canSendCommand()) return;
   incrementQueue();
@@ -625,6 +815,7 @@ function move(dir) {
 }
 
 function stop() { 
+  paw.finish();
   commandQueue = 0;
   updateQueueStatus();
   fetch('/cmd?stop=1').catch(console.log); 
