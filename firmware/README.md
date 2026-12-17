@@ -102,7 +102,29 @@ This document provides technical information on the firmware architecture, contr
 
    - Open Serial Monitor (**Tools → Serial Monitor**, set baud rate to 115200)
    - Reset the board - you should see startup messages and network information
-   - The serial monitor provides individual motor control for testing and troubleshooting
+   - The serial monitor provides individual motor control for testing and troubleshooting. Set the line ending to **New Line**, then type a command and press Enter.
+
+     Type single-motor commands with a space, not a comma: `0 90` moves motor 0 to 90 degrees, where the motor testing guide used `0,90`.
+
+     **Warning:** Walking commands (`rn wf`, `rn wb`, `rn tl`, `rn tr`) repeat until you press **STOP ALL** on the web controller (`http://sesame-robot.local` or `192.168.4.1`, joined through the robot's Wi-Fi) or restart the board (press its **RST** button, unplug USB, or switch off the battery). Nothing typed in the Serial Monitor stops them.
+     
+     | Command | Short form | Action |
+     | --- | --- | --- |
+     | `<motor> <angle>` | | Move one servo, e.g. `0 90`. Motor `0`–`7`, angle `0`–`180` |
+     | `all <angle>` | | Move all eight servos, e.g. `all 90` |
+     | `run rest` | `rn rs` | Rest pose |
+     | `run stand` | `rn st` | Stand pose |
+     | `run walk` | `rn wf` | Walk forward |
+     | | `rn wb` | Walk backward |
+     | | `rn tl` | Turn left |
+     | | `rn tr` | Turn right |
+     | | `rn wv`, `rn dn`, `rn sw`, `rn pt`, `rn pu`, `rn bw`, `rn ct`, `rn fk`, `rn wm`, `rn sk`, `rn sg`, `rn dd`, `rn cb` | Wave, dance, swim, point, pushup, bow, cute, freaky, worm, shake, shrug, dead, crab |
+     | `face <name>` | `fc <name>` | Show a face without moving, e.g. `face happy` |
+     | `subtrim` | `st` | List each servo's trim offset |
+     | `subtrim <motor> <offset>` | `st <motor> <offset>` | Set a trim offset from `-90` to `90` degrees, applied on the next move |
+     | `subtrim save` | `st save` | Print a `servoSubtrim` line to paste into the code. Offsets reset on reboot until you do |
+     | `subtrim reset` | `st reset` | Set all offsets to `0` |
+     
    - **If using AP mode only**: Connect to the "Sesame-Controller-BETA" WiFi network (password: `12345678`) and navigate to any website
    - **If using network mode**: Look for the "Connected to network!" message in Serial Monitor, then access via `http://sesame-robot.local` or the displayed IP address
 
@@ -395,6 +417,8 @@ Content-Type: application/json
 ```
 
 ### Available Commands
+
+These names are for the web interface and JSON API. In the Serial Monitor, use the forms listed under [Flashing Steps](#flashing-steps), step 9.
 
 **Movement Commands:**
 
