@@ -1,10 +1,29 @@
 // Run with Node.js and playwright-core. All requests go to a mock robot.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { chromium, webkit } = require('playwright-core');
-const html = fs.readFileSync(path.join(__dirname, '../firmware/captive-portal.h'), 'utf8')
-  .split('R"rawliteral(')[1].split(')rawliteral"')[0];
+
+function portalHtml(enabled) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sesame-portal-'));
+  try {
+    const flags = enabled ? ['-DSESAME_ENABLE_PAW_CONTROL=1'] : [];
+    const binary = path.join(dir, 'portal');
+    execFileSync(process.env.CXX || 'c++', [
+      '-std=c++11', '-I', path.join(__dirname, 'host'), ...flags, path.join(__dirname, 'render-portal.cpp'), '-o', binary
+    ], { stdio: 'inherit' });
+    return execFileSync(binary, { encoding: 'utf8' });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const html = portalHtml(true);
+const stockHtml = portalHtml(false);
+assert.match(html, /id="pawToggle"/);
+assert.doesNotMatch(stockHtml, /pawToggle|pawStick|\/api\/paw/);
 
 async function test(engine) {
   const browser = await engine.launch();
@@ -119,7 +138,29 @@ async function test(engine) {
     await browser.close();
   }
 }
+async function testStock(engine) {
+  const browser = await engine.launch();
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => route.fulfill({
+      contentType: 'text/html', body: stockHtml
+    }));
+    await page.goto('http://192.168.4.1/');
+    assert(await page.locator('.dpad').isVisible());
+    assert(await page.getByRole('button', { name: 'Settings', exact: true }).isVisible());
+    assert.equal(await page.locator('#pawToggle').count(), 0);
+    assert.deepEqual(errors, []);
+    console.log(engine.name(), 'stock portal passed');
+  } finally {
+    await browser.close();
+  }
+}
+
 (async () => {
-  await test(chromium);
-  await test(webkit);
+  for (const engine of [chromium, webkit]) {
+    await testStock(engine);
+    await test(engine);
+  }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -198,6 +198,16 @@ Connect to this network and navigate to any website to access the captive portal
 
 ### Right front paw joystick
 
+This optional module is **off by default**. The standard build omits the joystick UI, `/api/paw` and its motion state. To enable it, set the following build flag for the Arduino sketch (whose directory must be named `sesame-firmware-main`):
+
+```sh
+arduino-cli compile --fqbn esp32:esp32:lolin_s2_mini \
+  --build-property 'compiler.cpp.extra_flags=-DSESAME_ENABLE_PAW_CONTROL=1' \
+  /path/to/sesame-firmware-main
+```
+
+For an Arduino IDE-only build, change the default in your local copy of `sesame-features.h` to `1`. Leave the tracked default at `0`. Omitting the flag or setting it to `0` builds the standard firmware. Future optional modules can follow the same pattern: declare the flag in `sesame-features.h` and guard their firmware hooks and portal assets together.
+
 Connect to **Sesame-Controller** and open [the controller](http://192.168.4.1/) in Safari or another browser. The joystick works over HTTP with touch, a mouse or the arrow keys. It uses no phone sensors.
 
 1. With the robot idle on a level surface, tap **Control right paw**. Sesame lowers its rear, then lifts the front right leg.
