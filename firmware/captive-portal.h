@@ -711,7 +711,8 @@ const paw = (() => {
   const status = document.getElementById('pawStatus');
   const stick = document.getElementById('pawStick');
   const knob = document.getElementById('pawKnob');
-  let active = null, pointer = null, x = 0, y = 0;
+  let active = null, recovering = false, pointer = null, x = 0, y = 0;
+  const running = () => !!active || recovering;
 
   // Independent limits let each corner reach full travel on both axes.
   function axis(value) {
@@ -764,13 +765,11 @@ const paw = (() => {
   };
   stick.onblur = () => { if (pointer === null) center(); };
 
-  async function post(params) {
+  async function request(url, options) {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 900);
     try {
-      const res = await fetch('/api/paw', {
-        method: 'POST', body: new URLSearchParams(params), signal: abort.signal
-      });
+      const res = await fetch(url, { ...options, signal: abort.signal });
       if (!res.ok) throw new Error(res.status === 409 ? 'busy' : 'offline');
       return await res.text();
     } finally {
@@ -778,30 +777,52 @@ const paw = (() => {
     }
   }
 
-  function release(session) {
-    if (!session) return;
-    fetch('/api/paw', {
-      method: 'POST', body: new URLSearchParams({op: 'stop', session}), keepalive: true
-    }).catch(() => {}); // Firmware also times out without fresh targets.
+  function post(params) {
+    return request('/api/paw', {
+      method: 'POST', body: new URLSearchParams(params), keepalive: params.op === 'stop'
+    });
   }
 
-  function display(running, message) {
-    panel.hidden = !running;
-    document.querySelector('.dpad').hidden = running;
-    document.getElementById('movementTitle').textContent = running ? 'Right front paw' : 'Movement Control';
-    toggle.textContent = running ? 'Stand up' : 'Control right paw';
-    toggle.setAttribute('aria-expanded', String(running));
+  function display(message) {
+    panel.hidden = !active;
+    document.querySelector('.dpad').hidden = running();
+    document.getElementById('movementTitle').textContent = running() ? 'Right front paw' : 'Movement Control';
+    toggle.disabled = recovering;
+    toggle.textContent = recovering ? 'Standing up…' : active ? 'Stand up' : 'Control right paw';
+    toggle.setAttribute('aria-expanded', String(!!active));
     status.textContent = message;
-    document.querySelectorAll('.grid button, #settingsButton').forEach(b => b.disabled = running);
+    document.querySelectorAll('.grid button, #settingsButton').forEach(b => b.disabled = running());
   }
 
-  function finish(message = '') {
+  async function finish(message = '') {
     if (!active) return;
-    clearInterval(active.timer);
-    release(active.session);
+    const run = active;
+    clearInterval(run.timer);
     active = null;
+    recovering = true;
     center();
-    display(false, message);
+    display(message);
+    try {
+      // A release during connection must also stop the late reservation.
+      const session = run.session || await run.start;
+      await post({op: 'stop', session});
+    } catch {
+      // A lost response or an expired session still needs an idle check.
+    }
+    // A stop acknowledgement starts recovery. Only the firmware knows when
+    // the last servo has settled, especially with a custom motor delay.
+    while (true) {
+      try {
+        const state = JSON.parse(await request('/api/status', { cache: 'no-store' }));
+        if (state.pawBusy === false) break;
+        status.textContent = message;
+      } catch {
+        status.textContent = 'Waiting for the robot to reconnect…';
+      }
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    recovering = false;
+    display(message);
   }
 
   async function sendTarget(run) {
@@ -820,13 +841,17 @@ const paw = (() => {
 
   toggle.onclick = async () => {
     if (active) return finish();
+    if (recovering) return;
     const run = active = {};
-    display(true, 'Connecting…');
+    display('Connecting…');
     center();
+    run.start = post({op: 'start'}).then(session => {
+      if (!/^[0-9a-f]{1,8}$/i.test(session)) throw new Error('Invalid session');
+      return session;
+    });
     try {
-      run.session = await post({op: 'start'});
-      if (!/^[0-9a-f]{1,8}$/i.test(run.session)) throw new Error('Invalid session');
-      if (active !== run) return release(run.session);
+      run.session = await run.start;
+      if (active !== run) return;
       status.textContent = '';
       run.timer = setInterval(() => sendTarget(run), 80);
       sendTarget(run);
@@ -838,7 +863,7 @@ const paw = (() => {
   window.addEventListener('pagehide', () => finish());
   document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
   window.addEventListener('offline', () => finish('Connection lost.'));
-  return { finish, running: () => !!active };
+  return { finish, running };
 })();
 
 )rawliteral"

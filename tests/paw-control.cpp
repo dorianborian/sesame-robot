@@ -6,37 +6,91 @@
 using namespace PawControl;
 int actual[8] = {90, 90, 90, 90, 90, 90, 90, 90};
 int writes = 0;
+uint32_t now = UINT32_MAX - 400;
+uint32_t spacing = 0, previousWrite = 0, previousStep[8] = {};
 
 void record(uint8_t i, int angle) {
   assert(i < 8 && angle >= 0 && angle <= 180);
   assert(std::abs(actual[i] - angle) <= 5);
-  if (phase == Tracking) assert(i == 0 || i == 5);  // R1 and R3 only
-  if (phase == Standing) assert(actual[5] == 180 || i == 5);
+  assert(now - previousWrite >= spacing);
+  assert(now - previousStep[i] >= 25);
+  previousStep[i] = previousWrite = now;
+  if (phase == Tracking || phase == Lowering) assert(i == 0 || i == 5);
+  if (phase == Standing) assert(actual[5] == 180);
   actual[i] = angle;
   ++writes;
 }
 
+void advance(uint32_t ms) {
+  now += ms;
+  tick(now, spacing, record);
+}
+
 void expectStand() {
   const int stand[] = {135, 45, 45, 135, 0, 180, 0, 180};
-  assert(!busy());
+  assert(!busy() && now - previousWrite >= spacing);
   for (int i = 0; i < 8; ++i) assert(actual[i] == stand[i]);
+}
+
+void recover() {
+  assert(!receiving());
+  for (int i = 0; busy() && i < 60000; ++i) advance(1);
+  expectStand();
+}
+
+void testInterruptions(bool fromRest, uint32_t delayMs) {
+  spacing = delayMs;
+  // Cover every 25 ms stop point through sitting and into tracking.
+  for (int steps = 0; steps <= 100; ++steps) {
+    if (fromRest) {
+      for (int i = 0; i < 8; ++i) actual[i] = position[i] = 90;
+    }
+    start(now);
+    aim(now, 0, 0);
+    for (int i = 0; i < steps; ++i) {
+      aim(now, 0, 0);
+      advance(25);
+    }
+    stop();
+    stop();
+    recover();
+  }
+}
+
+void testSpacing(uint32_t delayMs) {
+  spacing = delayMs;
+  for (int i = 0; i < 8; ++i) actual[i] = position[i] = 90;
+  // Poll every millisecond, including across the timer wrap.
+  now = UINT32_MAX - 100;
+  start(now);
+  for (int i = 0; i < 60000 && (phase != Tracking || actual[0] != 180 || actual[5] != 0); ++i) {
+    if (i % 300 == 0) aim(now, 100, 100);
+    advance(1);
+  }
+  assert(phase == Tracking && actual[0] == 180 && actual[5] == 0);
+  // Both axes must get a turn even when the hip target keeps changing.
+  aim(now, -100, -100);
+  advance(delayMs + 25);
+  aim(now, -90, -100);
+  advance(delayMs + 25);
+  assert(actual[0] < 180 && actual[5] > 0);
+  advance(timeoutMs);
+  assert(phase == Lowering);
+  recover();
 }
 
 int main() {
   // Losing the start response cannot cause movement, including near millis rollover.
-  uint32_t now = UINT32_MAX - 400;
   start(now);
-  tick(now + timeoutMs - 1, record);
+  advance(timeoutMs - 1);
   assert(busy() && writes == 0);
-  now += timeoutMs;
-  tick(now, record);
+  advance(1);
   assert(!busy() && writes == 0);
 
   start(now);
   for (int i = 0; i < 60; ++i) {
-    now += 25;
     aim(now, 0, 0);
-    tick(now, record);
+    advance(25);
     if (phase == Sitting) assert(actual[5] >= 90);
   }
   assert(phase == Tracking && actual[0] == 135 && actual[5] == 90);
@@ -47,28 +101,23 @@ int main() {
   for (const auto& corner : corners) {
     // A full knee sweep takes 36 steps at 5 degrees per step.
     for (int i = 0; i < 36; ++i) {
-      now += 25;
       aim(now, corner[0], corner[1]);
-      tick(now, record);
+      advance(25);
     }
     assert(actual[0] == corner[2] && actual[5] == corner[3]);
   }
-  now += timeoutMs;
-  tick(now, record);
+  advance(timeoutMs);
   assert(phase == Lowering && !receiving());
   // From the highest position the paw lands before the rear straightens.
-  for (int i = 0; i < 60; ++i) tick(now += 25, record);
-  expectStand();
+  recover();
 
-  // Stop during the transition, then again while tracking.
-  for (int steps = 3; steps <= 43; steps += 40) {
-    start(now);
-    aim(now, 0, 0);
-    for (int i = 0; i < steps; ++i) tick(now += 25, record);
-    stop();
-    stop();
-    assert(!receiving());
-    for (int i = 0; i < 50; ++i) tick(now += 25, record);
-    expectStand();
-  }
+  testInterruptions(true, 0);
+  testInterruptions(false, 0);
+  testInterruptions(true, 20);
+  testInterruptions(false, 20);
+  testSpacing(0);
+  testSpacing(1);
+  testSpacing(20);
+  testSpacing(45);
+  testSpacing(500);
 }

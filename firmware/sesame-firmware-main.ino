@@ -359,6 +359,9 @@ void handleSetSettings() {
 // API endpoint for network clients to get robot status
 void handleGetStatus() {
   String json = "{";
+#if SESAME_ENABLE_PAW_CONTROL
+  json += PawControl::busy() ? "\"pawBusy\":true," : "\"pawBusy\":false,";
+#endif
   json += "\"currentCommand\":\"" + currentCommand + "\",";
   json += "\"currentFace\":\"" + currentFaceName + "\",";
   json += "\"networkConnected\":" + String(networkConnected ? "true" : "false") + ",";
@@ -851,7 +854,7 @@ void loop() {
 #if SESAME_ENABLE_PAW_CONTROL
 
   if (PawControl::busy()) {
-    PawControl::tick(millis(), writeServoAngle);
+    PawControl::tick(millis(), max(0, motorCurrentDelay), writeServoAngle);
     if (!PawControl::busy()) enterIdle();
     return;
   }
