@@ -8,8 +8,11 @@
 #include <Adafruit_SSD1306.h>
 #include "face-bitmaps.h"
 #include "movement-sequences.h"
+#include "sesame-features.h"
 #include "captive-portal.h"
+#if SESAME_ENABLE_PAW_CONTROL
 #include "paw-control.h"
+#endif
 
 // --- Access Point Configuration ---
 // This is the network the Robot will create
@@ -231,6 +234,7 @@ void handleRoot() {
   server.send(200, "text/html", index_html);
 }
 
+#if SESAME_ENABLE_PAW_CONTROL
 // The token prevents updates from an old tab taking over a new session.
 String pawSession;
 bool inMainRequest = false;
@@ -282,7 +286,9 @@ void handlePaw() {
   server.send(200, "text/plain", "OK");
 }
 
+#endif
 void handleCommandWeb() {
+#if SESAME_ENABLE_PAW_CONTROL
   if (PawControl::busy()) {
     if (server.hasArg("stop")) {
       PawControl::stop();
@@ -292,6 +298,7 @@ void handleCommandWeb() {
     }
     return;
   }
+#endif
   // We send 200 OK immediately so the web browser doesn't hang waiting for animation to finish
   if (server.hasArg("pose")) {
     currentCommand = server.arg("pose");
@@ -352,6 +359,9 @@ void handleSetSettings() {
 // API endpoint for network clients to get robot status
 void handleGetStatus() {
   String json = "{";
+#if SESAME_ENABLE_PAW_CONTROL
+  json += PawControl::busy() ? "\"pawBusy\":true," : "\"pawBusy\":false,";
+#endif
   json += "\"currentCommand\":\"" + currentCommand + "\",";
   json += "\"currentFace\":\"" + currentFaceName + "\",";
   json += "\"networkConnected\":" + String(networkConnected ? "true" : "false") + ",";
@@ -425,11 +435,13 @@ void handleApiCommand() {
     Serial.println(command);
   }
   
+#if SESAME_ENABLE_PAW_CONTROL
   if (PawControl::busy() && !faceOnly && command != "stop") {
     server.send(409, "application/json", "{\"error\":\"Stop paw control first\"}");
     return;
   }
 
+#endif
   // Set face if provided
   if (face.length() > 0) {
     setFace(face);
@@ -444,7 +456,9 @@ void handleApiCommand() {
   
   // Execute command
   if (command == "stop") {
+#if SESAME_ENABLE_PAW_CONTROL
     PawControl::stop();
+#endif
     currentCommand = "";
     recordInput();
     server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command stopped\"}");
@@ -787,7 +801,9 @@ void setup() {
   // API endpoints for network communication
   server.on("/api/status", handleGetStatus);
   server.on("/api/command", handleApiCommand);
+#if SESAME_ENABLE_PAW_CONTROL
   server.on("/api/paw", HTTP_POST, handlePaw);
+#endif
 
   // WiFi provisioning endpoints (runtime network setup from the web UI)
   server.on("/api/wifi/scan", handleWifiScan);
@@ -824,19 +840,25 @@ void loop() {
   // Process DNS requests for captive portal
   dnsServer.processNextRequest();
   
+#if SESAME_ENABLE_PAW_CONTROL
   inMainRequest = true;
+#endif
   server.handleClient();
+#if SESAME_ENABLE_PAW_CONTROL
   inMainRequest = false;
+#endif
   updateWifiSetup();
   updateAnimatedFace();
   updateIdleBlink();
   updateWifiInfoScroll();
+#if SESAME_ENABLE_PAW_CONTROL
 
   if (PawControl::busy()) {
-    PawControl::tick(millis(), writeServoAngle);
+    PawControl::tick(millis(), max(0, motorCurrentDelay), writeServoAngle);
     if (!PawControl::busy()) enterIdle();
     return;
   }
+#endif
 
   if (currentCommand != "") {
     String cmd = currentCommand;
@@ -1133,7 +1155,9 @@ void writeServoAngle(uint8_t channel, int angle) {
 
 void setServoAngle(uint8_t channel, int angle) { 
   if (channel < 8) {
+    #if SESAME_ENABLE_PAW_CONTROL
     PawControl::position[channel] = angle;
+    #endif
     writeServoAngle(channel, angle);
     delayWithFace(motorCurrentDelay);
   }

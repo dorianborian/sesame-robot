@@ -1,10 +1,29 @@
 // Run with Node.js and playwright-core. All requests go to a mock robot.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { chromium, webkit } = require('playwright-core');
-const html = fs.readFileSync(path.join(__dirname, '../firmware/captive-portal.h'), 'utf8')
-  .split('R"rawliteral(')[1].split(')rawliteral"')[0];
+
+function portalHtml(enabled) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sesame-portal-'));
+  try {
+    const flags = enabled ? ['-DSESAME_ENABLE_PAW_CONTROL=1'] : [];
+    const binary = path.join(dir, 'portal');
+    execFileSync(process.env.CXX || 'c++', [
+      '-std=c++11', '-I', path.join(__dirname, 'host'), ...flags, path.join(__dirname, 'render-portal.cpp'), '-o', binary
+    ], { stdio: 'inherit' });
+    return execFileSync(binary, { encoding: 'utf8' });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const html = portalHtml(true);
+const stockHtml = portalHtml(false);
+assert.match(html, /id="pawToggle"/);
+assert.doesNotMatch(stockHtml, /pawToggle|pawStick|\/api\/paw/);
 
 async function test(engine) {
   const browser = await engine.launch();
@@ -12,16 +31,23 @@ async function test(engine) {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true });
     const requests = [], errors = [];
     let busy = false, failAim = false, delay = 0, inFlight = 0;
+    let pawBusy = false, statusChecks = 0, failStatus = false, startGate;
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
       const req = route.request();
       const url = new URL(req.url());
       if (url.pathname === '/') return route.fulfill({contentType: 'text/html', body: html});
+      if (url.pathname === '/api/status') {
+        ++statusChecks;
+        if (failStatus) return route.abort();
+        return route.fulfill({ json: { currentCommand: '', pawBusy } });
+      }
       if (url.pathname === '/api/paw') {
         assert.equal(req.method(), 'POST');
         const params = Object.fromEntries(new URLSearchParams(req.postData()));
         requests.push(params);
         if (busy) return route.fulfill({ status: 409 });
+        if (params.op === 'start' && startGate) await startGate;
         if (params.op === 'aim') {
           if (failAim) return route.abort();
           if (++inFlight > 1) errors.push('Overlapping joystick updates');
@@ -91,10 +117,28 @@ async function test(engine) {
       await touch('touchCancel', []);
       await until(() => aim().y === '0');
     }
-    await page.locator('.btn-stop-all').tap();
+    // Acknowledging STOP ALL is not the same as finishing the stand.
+    const stopAll = page.locator('.btn-stop-all');
+    const wave = page.getByRole('button', { name: 'Wave', exact: true });
+    const unlocked = () => page.locator('#pawToggle:enabled').waitFor();
+    pawBusy = true;
+    await stopAll.tap();
     await until(() => requests.includes('?stop=1') && requests.some(r => r.op === 'stop'));
-    assert(await page.locator('.dpad').isVisible());
-    assert(await page.locator('.grid button').first().isEnabled());
+    await until(() => statusChecks >= 2);
+    assert(await stick.isHidden() && await page.locator('.dpad').isHidden());
+    assert(await toggle.isDisabled() && await wave.isDisabled());
+    assert(await page.locator('#settingsButton').isDisabled() && await stopAll.isEnabled());
+    // Gamepad handlers bypass the buttons, so guard the command functions too.
+    await page.evaluate(() => { move('forward'); pose('wave'); updateMotor(1, 90); });
+    failStatus = true;
+    await page.getByText(/Waiting for the robot/).waitFor({ timeout: 3000 });
+    assert(await toggle.isDisabled() && await wave.isDisabled());
+    assert(!requests.some(r => typeof r === 'string' && r !== '?stop=1'));
+    failStatus = pawBusy = false;
+    await unlocked();
+    assert(await page.locator('.dpad').isVisible() && await wave.isEnabled());
+    await wave.tap();
+    await until(() => requests.includes('?pose=wave'));
     busy = true;
     await toggle.tap();
     await page.getByText(/Robot busy/).waitFor();
@@ -105,13 +149,31 @@ async function test(engine) {
     failAim = false;
     await toggle.tap();
     await until(() => requests.at(-1).op === 'aim');
+    pawBusy = true;
+    const beforeStop = statusChecks;
     await toggle.tap();
-    await until(() => requests.at(-1).op === 'stop');
-    assert(await stick.isHidden());
+    await until(() => requests.at(-1).op === 'stop' && statusChecks > beforeStop);
+    assert(await stick.isHidden() && await wave.isDisabled());
+    pawBusy = false;
+    await unlocked();
+
+    // A late start response must be released without ever sending an aim.
+    let resolveStart;
+    startGate = new Promise(resolve => { resolveStart = resolve; });
+    const beforeStart = requests.length;
+    await toggle.tap();
+    await until(() => requests.at(-1).op === 'start');
+    await toggle.tap();
+    assert(await toggle.isDisabled());
+    resolveStart();
+    await unlocked();
+    assert.deepEqual(requests.slice(beforeStart), [{op:'start'}, {op:'stop', session:'abc123'}]);
+    startGate = null;
     await toggle.tap();
     await until(() => requests.at(-1).op === 'aim');
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     await until(() => requests.at(-1).op === 'stop');
+    await unlocked();
     assert(await stick.isHidden());
     assert.deepEqual(errors, []);
     console.log(engine.name(), 'paw joystick passed');
@@ -119,7 +181,29 @@ async function test(engine) {
     await browser.close();
   }
 }
+async function testStock(engine) {
+  const browser = await engine.launch();
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => route.fulfill({
+      contentType: 'text/html', body: stockHtml
+    }));
+    await page.goto('http://192.168.4.1/');
+    assert(await page.locator('.dpad').isVisible());
+    assert(await page.getByRole('button', { name: 'Settings', exact: true }).isVisible());
+    assert.equal(await page.locator('#pawToggle').count(), 0);
+    assert.deepEqual(errors, []);
+    console.log(engine.name(), 'stock portal passed');
+  } finally {
+    await browser.close();
+  }
+}
+
 (async () => {
-  await test(chromium);
-  await test(webkit);
+  for (const engine of [chromium, webkit]) {
+    await testStock(engine);
+    await test(engine);
+  }
 })().catch(error => { console.error(error); process.exitCode = 1; });
