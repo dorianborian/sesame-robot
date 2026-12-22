@@ -231,6 +231,8 @@ void updateWifiSetup();
 void finishWifiSetup(const String& err);
 
 void handleRoot() {
+  server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  server.sendHeader("Pragma", "no-cache");
   server.send(200, "text/html", index_html);
 }
 

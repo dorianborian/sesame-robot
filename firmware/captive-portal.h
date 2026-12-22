@@ -138,7 +138,9 @@ const char index_html[] PROGMEM = R"rawliteral(
     
 )rawliteral"
 #if SESAME_ENABLE_PAW_CONTROL
-R"rawliteral(    .dpad[hidden], #pawStatus:empty { display: none; }
+R"rawliteral(    html, body { overscroll-behavior: none; }
+    html.paw-active body { min-height: calc(100vh + 24px); }
+    .dpad[hidden], #pawStatus:empty { display: none; }
     #pawToggle {
       width: 100%;
       color: var(--content-color);
@@ -159,6 +161,8 @@ R"rawliteral(    .dpad[hidden], #pawStatus:empty { display: none; }
       background: linear-gradient(145deg, #292929, #191919);
       box-shadow: inset 0 3px 10px #0008;
       touch-action: none;
+      overscroll-behavior: none;
+      -webkit-user-drag: none;
       cursor: grab;
     }
     #pawStick:active { cursor: grabbing; border-color: currentColor; }
@@ -764,6 +768,16 @@ const paw = (() => {
               held.has('ArrowUp') - held.has('ArrowDown'));
   };
   stick.onblur = () => { if (pointer === null) center(); };
+  // Cancel pull-to-refresh and scroll gestures on mobile browsers and captive portal WebViews.
+  // Keeping scrollY > 0 also prevents Android CaptivePortalLogin's native SwipeRefreshLayout
+  // from intercepting downward drags above the WebView.
+  const ensureScrollOffset = () => { if (window.scrollY < 4) window.scrollTo(0, 10); };
+  const blockTouch = e => { if (e.cancelable) e.preventDefault(); };
+  stick.addEventListener('touchstart', e => { ensureScrollOffset(); blockTouch(e); }, { passive: false });
+  stick.addEventListener('touchmove', blockTouch, { passive: false });
+  document.addEventListener('touchmove', e => {
+    if (running() && e.cancelable) e.preventDefault();
+  }, { passive: false });
 
   async function request(url, options) {
     const abort = new AbortController();
@@ -784,6 +798,9 @@ const paw = (() => {
   }
 
   function display(message) {
+    const entering = running() && !document.documentElement.classList.contains('paw-active');
+    document.documentElement.classList.toggle('paw-active', running());
+    if (entering) ensureScrollOffset();
     panel.hidden = !active;
     document.querySelector('.dpad').hidden = running();
     document.getElementById('movementTitle').textContent = running() ? 'Right front paw' : 'Movement Control';
