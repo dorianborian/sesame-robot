@@ -6,6 +6,8 @@
 // --- WEB INTERFACE HTML ---
 // ======================================================================
 
+#include "sesame-features.h"
+
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE HTML><html>
 <head>
@@ -134,7 +136,54 @@ const char index_html[] PROGMEM = R"rawliteral(
       visibility: hidden; 
     }
     
-    /* Pose Grid */
+)rawliteral"
+#if SESAME_ENABLE_PAW_CONTROL
+R"rawliteral(    html, body { overscroll-behavior: none; }
+    html.paw-active body { min-height: calc(100vh + 24px); }
+    .dpad[hidden], #pawStatus:empty { display: none; }
+    #pawToggle {
+      width: 100%;
+      color: var(--content-color);
+      background: #252525;
+      border: 1px solid var(--content-color);
+      font-weight: 600;
+    }
+    #pawStatus, #pawHint { font-size: 14px; margin: 0; color: #ccc; }
+    #pawHint { margin-top: 12px; }
+    #pawStick {
+      position: relative;
+      width: min(58vw, 220px);
+      aspect-ratio: 1;
+      margin: auto;
+      border-radius: 16px;
+      border: 2px solid #555;
+      color: var(--content-color);
+      background: linear-gradient(145deg, #292929, #191919);
+      box-shadow: inset 0 3px 10px #0008;
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-user-drag: none;
+      cursor: grab;
+    }
+    #pawStick:active { cursor: grabbing; border-color: currentColor; }
+    #pawStick:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    #pawStick svg { width: 100%; pointer-events: none; }
+    #pawKnob {
+      position: absolute;
+      width: 32%;
+      height: 32%;
+      top: 34%;
+      left: 34%;
+      pointer-events: none;
+      border-radius: 14px;
+      background: linear-gradient(145deg, var(--content-color), var(--content-color-darker));
+      box-shadow: inset 0 2px 3px #fff5, 0 5px 10px #0009;
+    }
+    button:disabled { opacity: .45; cursor: default; }
+
+)rawliteral"
+#endif
+R"rawliteral(    /* Pose Grid */
     .grid { 
       display: grid; 
       grid-template-columns: repeat(3, 1fr); 
@@ -369,8 +418,15 @@ const char index_html[] PROGMEM = R"rawliteral(
     <div class="section-column">
       <!-- Movement Control Section -->
       <div class="section">
-    <div class="section-title">Movement Control</div>
-    <div class="dpad-container">
+)rawliteral"
+#if SESAME_ENABLE_PAW_CONTROL
+R"rawliteral(    <div id="movementTitle" class="section-title">Movement Control</div>
+)rawliteral"
+#else
+R"rawliteral(    <div class="section-title">Movement Control</div>
+)rawliteral"
+#endif
+R"rawliteral(    <div class="dpad-container">
       <div class="dpad">
         <div class="spacer"></div>
         <button onmousedown="move('forward')" onmouseup="stop()" ontouchstart="move('forward')" ontouchend="stop()">&#9650;</button>
@@ -380,7 +436,25 @@ const char index_html[] PROGMEM = R"rawliteral(
         <button onmousedown="move('backward')" onmouseup="stop()" ontouchstart="move('backward')" ontouchend="stop()">&#9660;</button>
         <button onmousedown="move('right')" onmouseup="stop()" ontouchstart="move('right')" ontouchend="stop()">&#9654;</button>
       </div>
-      <button class="btn-stop-all" onclick="stop()">STOP ALL</button>
+)rawliteral"
+#if SESAME_ENABLE_PAW_CONTROL
+R"rawliteral(      <div id="pawPanel" hidden>
+        <div id="pawStick" tabindex="0" role="group" aria-label="Right front paw joystick" aria-describedby="pawHint">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <rect x="32" y="32" width="136" height="136" rx="4" fill="none" stroke="#555" stroke-dasharray="2 6"/>
+            <path d="M100 32V168 M32 100H168" stroke="#454545"/>
+            <path d="M92 24l8-8 8 8 M92 176l8 8 8-8 M24 92l-8 8 8 8 M176 92l8 8-8 8"
+              fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div id="pawKnob"></div>
+        </div>
+        <p id="pawHint">Drag to wave. Release to center.</p>
+      </div>
+      <button id="pawToggle" aria-expanded="false" aria-controls="pawPanel">Control right paw</button>
+      <div id="pawStatus" role="status"></div>
+)rawliteral"
+#endif
+R"rawliteral(      <button class="btn-stop-all" onclick="stop()">STOP ALL</button>
     </div>
   </div>
 
@@ -411,8 +485,15 @@ const char index_html[] PROGMEM = R"rawliteral(
       <!-- Settings & Status Section -->
       <div class="section">
         <div class="section-title">System</div>
-        <button class="btn-settings" onclick="openSettings()">Settings</button>
-        <div style="margin-top: 15px;">
+)rawliteral"
+#if SESAME_ENABLE_PAW_CONTROL
+R"rawliteral(        <button id="settingsButton" class="btn-settings" onclick="openSettings()">Settings</button>
+)rawliteral"
+#else
+R"rawliteral(        <button class="btn-settings" onclick="openSettings()">Settings</button>
+)rawliteral"
+#endif
+R"rawliteral(        <div style="margin-top: 15px;">
           <div id="gamepadStatus" class="gamepad-status">Gamepad disconnected</div>
         </div>
       </div>
@@ -587,8 +668,15 @@ function updateQueueStatus() {
 }
 
 function canSendCommand() {
-  return commandQueue < MAX_COMMANDS;
-}
+)rawliteral"
+#if SESAME_ENABLE_PAW_CONTROL
+R"rawliteral(  return !paw.running() && commandQueue < MAX_COMMANDS;
+)rawliteral"
+#else
+R"rawliteral(  return commandQueue < MAX_COMMANDS;
+)rawliteral"
+#endif
+R"rawliteral(}
 
 function incrementQueue() {
   commandQueue++;
@@ -618,14 +706,198 @@ function lockMotors(duration = 3000) {
   }, duration);
 }
 
-function move(dir) { 
+)rawliteral"
+#if SESAME_ENABLE_PAW_CONTROL
+R"rawliteral(// Keep only the latest joystick position and at most one aim request in flight.
+const paw = (() => {
+  const toggle = document.getElementById('pawToggle');
+  const panel = document.getElementById('pawPanel');
+  const status = document.getElementById('pawStatus');
+  const stick = document.getElementById('pawStick');
+  const knob = document.getElementById('pawKnob');
+  let active = null, recovering = false, pointer = null, x = 0, y = 0;
+  const running = () => !!active || recovering;
+
+  // Independent limits let each corner reach full travel on both axes.
+  function axis(value) {
+    // Keep the other axis neutral despite pixel rounding near its center.
+    if (Math.abs(value) < 0.02) return 0;
+    return Math.round(100 * Math.max(-1, Math.min(1, value)));
+  }
+  const travel = () => (stick.clientWidth - knob.offsetWidth) / 2;
+
+  function setTarget(dx, dy) {
+    x = axis(dx);
+    y = axis(dy);
+    const distance = travel() / 100;
+    knob.style.transform = `translate(${x * distance}px, ${-y * distance}px)`;
+  }
+
+  function drag(e) {
+    if (pointer !== e.pointerId) return;
+    const box = stick.getBoundingClientRect();
+    const limit = travel();
+    setTarget((e.clientX - box.left - box.width / 2) / limit,
+              (box.top + box.height / 2 - e.clientY) / limit);
+  }
+
+  const held = new Set();
+  function center() {
+    held.clear();
+    pointer = null;
+    setTarget(0, 0);
+  }
+
+  stick.onpointerdown = e => {
+    if (pointer !== null || e.button !== 0) return;
+    held.clear();
+    stick.setPointerCapture(e.pointerId);
+    pointer = e.pointerId;
+    drag(e);
+  };
+  stick.onpointermove = drag;
+  stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = e => {
+    if (pointer === e.pointerId) center();
+  };
+  stick.onkeydown = stick.onkeyup = e => {
+    if (pointer !== null || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    if (e.type === 'keydown') held.add(e.key);
+    else held.delete(e.key);
+    setTarget(held.has('ArrowRight') - held.has('ArrowLeft'),
+              held.has('ArrowUp') - held.has('ArrowDown'));
+  };
+  stick.onblur = () => { if (pointer === null) center(); };
+  // Cancel pull-to-refresh and scroll gestures on mobile browsers and captive portal WebViews.
+  // Keeping scrollY > 0 also prevents Android CaptivePortalLogin's native SwipeRefreshLayout
+  // from intercepting downward drags above the WebView.
+  const ensureScrollOffset = () => { if (window.scrollY < 4) window.scrollTo(0, 10); };
+  const blockTouch = e => { if (e.cancelable) e.preventDefault(); };
+  stick.addEventListener('touchstart', e => { ensureScrollOffset(); blockTouch(e); }, { passive: false });
+  stick.addEventListener('touchmove', blockTouch, { passive: false });
+  document.addEventListener('touchmove', e => {
+    if (running() && e.cancelable) e.preventDefault();
+  }, { passive: false });
+
+  async function request(url, options) {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 900);
+    try {
+      const res = await fetch(url, { ...options, signal: abort.signal });
+      if (!res.ok) throw new Error(res.status === 409 ? 'busy' : 'offline');
+      return await res.text();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function post(params) {
+    return request('/api/paw', {
+      method: 'POST', body: new URLSearchParams(params), keepalive: params.op === 'stop'
+    });
+  }
+
+  function display(message) {
+    const entering = running() && !document.documentElement.classList.contains('paw-active');
+    document.documentElement.classList.toggle('paw-active', running());
+    if (entering) ensureScrollOffset();
+    panel.hidden = !active;
+    document.querySelector('.dpad').hidden = running();
+    document.getElementById('movementTitle').textContent = running() ? 'Right front paw' : 'Movement Control';
+    toggle.disabled = recovering;
+    toggle.textContent = recovering ? 'Standing up…' : active ? 'Stand up' : 'Control right paw';
+    toggle.setAttribute('aria-expanded', String(!!active));
+    status.textContent = message;
+    document.querySelectorAll('.grid button, #settingsButton').forEach(b => b.disabled = running());
+  }
+
+  async function finish(message = '') {
+    if (!active) return;
+    const run = active;
+    clearInterval(run.timer);
+    active = null;
+    recovering = true;
+    center();
+    display(message);
+    try {
+      // A release during connection must also stop the late reservation.
+      const session = run.session || await run.start;
+      await post({op: 'stop', session});
+    } catch {
+      // A lost response or an expired session still needs an idle check.
+    }
+    // A stop acknowledgement starts recovery. Only the firmware knows when
+    // the last servo has settled, especially with a custom motor delay.
+    while (true) {
+      try {
+        const state = JSON.parse(await request('/api/status', { cache: 'no-store' }));
+        if (state.pawBusy === false) break;
+        status.textContent = message;
+      } catch {
+        status.textContent = 'Waiting for the robot to reconnect…';
+      }
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    recovering = false;
+    display(message);
+  }
+
+  async function sendTarget(run) {
+    if (run !== active || run.pending) return;
+    const now = performance.now();
+    if (x === run.x && y === run.y && now - run.sent < 300) return;
+    Object.assign(run, {pending: true, x, y, sent: now});
+    try {
+      await post({op: 'aim', session: run.session, x, y});
+    } catch (e) {
+      if (run === active) finish('Paw control stopped. Check the connection.');
+    } finally {
+      run.pending = false;
+    }
+  }
+
+  toggle.onclick = async () => {
+    if (active) return finish();
+    if (recovering) return;
+    const run = active = {};
+    display('Connecting…');
+    center();
+    run.start = post({op: 'start'}).then(session => {
+      if (!/^[0-9a-f]{1,8}$/i.test(session)) throw new Error('Invalid session');
+      return session;
+    });
+    try {
+      run.session = await run.start;
+      if (active !== run) return;
+      status.textContent = '';
+      run.timer = setInterval(() => sendTarget(run), 80);
+      sendTarget(run);
+    } catch (e) {
+      if (active === run) finish(e.message === 'busy' ? 'Robot busy. Try again when idle.' : 'Check the robot connection.');
+    }
+  };
+
+  window.addEventListener('pagehide', () => finish());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
+  window.addEventListener('offline', () => finish('Connection lost.'));
+  return { finish, running };
+})();
+
+)rawliteral"
+#endif
+R"rawliteral(function move(dir) {
   if (!canSendCommand()) return;
   incrementQueue();
   fetch('/cmd?go=' + dir).catch(console.log); 
 }
 
 function stop() { 
-  commandQueue = 0;
+)rawliteral"
+#if SESAME_ENABLE_PAW_CONTROL
+R"rawliteral(  paw.finish();
+)rawliteral"
+#endif
+R"rawliteral(  commandQueue = 0;
   updateQueueStatus();
   fetch('/cmd?stop=1').catch(console.log); 
 }
