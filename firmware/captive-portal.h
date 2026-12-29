@@ -851,6 +851,9 @@ const paw = (() => {
     const leftKey = active.mode === 'both' && wasd[e.code];
     if (!leftKey && !e.key.startsWith('Arrow')) return;
     e.preventDefault();
+    // The held set already sustains movement. A repeat after a mode switch
+    // must not start moving the newly focused paw.
+    if (e.type === 'keydown' && e.repeat) return;
     const stick = leftKey || active.mode === 'left' ? left : right;
     stick.key(leftKey || e.key, e.type === 'keydown');
   };
@@ -1323,7 +1326,13 @@ function updateGamepadStatus(connected) {
 }
 
 function handleButtonChange(index, pressed) {
-  if (pressed) {
+)rawliteral"
+#if SESAME_ENABLE_PAW_CONTROL
+R"rawliteral(  // Ignore both edges of directional input, keeping Back and Home available.
+  if (paw.running() && buttonReleaseStop.has(index)) return;
+)rawliteral"
+#endif
+R"rawliteral(  if (pressed) {
     const action = buttonBindings[index];
     if (action) action();
   } else if (buttonReleaseStop.has(index)) {
@@ -1340,7 +1349,12 @@ function getAxisDirection(x, y) {
 }
 
 function applyAxisDirection(dir) {
-  if (dir.x === 1) move('right');
+)rawliteral"
+#if SESAME_ENABLE_PAW_CONTROL
+R"rawliteral(  if (paw.running()) return;
+)rawliteral"
+#endif
+R"rawliteral(  if (dir.x === 1) move('right');
   else if (dir.x === -1) move('left');
   else if (dir.y === 1) move('backward');
   else if (dir.y === -1) move('forward');

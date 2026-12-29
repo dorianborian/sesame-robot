@@ -213,6 +213,21 @@ async function test(engine) {
     assert(await left.isHidden() && await stick.isVisible());
     assert.equal(await choice('right').getAttribute('aria-pressed'), 'true');
 
+    // The OS repeats a held key after focus moves to the new joystick.
+    await page.keyboard.down('ArrowUp');
+    await until(() => aim().y === '100');
+    await choice('left').tap();
+    await until(() => aim().paw === 'left');
+    const afterSwitch = requests.length;
+    await page.keyboard.down('ArrowUp');
+    await until(() => requests.length > afterSwitch);
+    assert.equal(aim().y, '0', 'a held key moved the newly selected paw');
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.down('ArrowUp');
+    await until(() => aim().y === '100');
+    await page.keyboard.up('ArrowUp');
+    await until(() => aim().y === '0');
+
     const beforeBoth = requests.length;
     await choice('both').tap();
     await until(() => aim().paw === 'both');
@@ -299,6 +314,35 @@ async function test(engine) {
     }, undefined, {timeout: 3000});
     await toggle.tap();
     await unlocked();
+    // Poll an actual sequence of button and axis transitions, including release.
+    const gamepad = (button, axis = 0) => page.evaluate(([button, axis]) => {
+      const pad = {index: 0, axes: [0, axis],
+        buttons: Array.from({length: 17}, (_, i) => ({pressed: i === button}))};
+      Object.defineProperty(navigator, 'getGamepads', {configurable: true, value: () => [pad]});
+      activeGamepadIndex = 0;
+      pollGamepad();
+    }, [button, axis]);
+    await gamepad(null);
+    for (const stopButton of [8, 16]) {
+      const before = requests.length;
+      await toggle.tap();
+      await gamepad(12);
+      await gamepad(null);
+      assert(await selector.isVisible(), 'D-pad release closed paw selection');
+      await choice('both').tap();
+      await until(() => requests.slice(before).some(r => r.op === 'aim'));
+      await gamepad(null, -1);
+      await gamepad(null);
+      await gamepad(15);
+      await gamepad(null);
+      assert(await left.isVisible() && await stick.isVisible());
+      assert(requests.slice(before).every(r => r.op === 'start' || r.op === 'aim'));
+      await gamepad(stopButton);
+      await until(() => requests.slice(before).some(r => r.op === 'stop') &&
+                        requests.slice(before).includes('?stop=1'));
+      await unlocked();
+      await gamepad(null);
+    }
     assert.deepEqual(errors, []);
     console.log(engine.name(), 'paw joystick passed');
   } finally {
