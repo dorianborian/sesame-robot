@@ -124,7 +124,9 @@ const char index_html[] PROGMEM = R"rawliteral(
       max-width: 294px;
       aspect-ratio: 3 / 2;
     }
-    .dpad button { 
+    .dpad button {
+      touch-action: none;
+      -webkit-touch-callout: none;
       font-size: 35px; 
       border: 2px solid #555; 
       color: #fff;
@@ -429,12 +431,12 @@ R"rawliteral(    <div class="section-title">Movement Control</div>
 R"rawliteral(    <div class="dpad-container">
       <div class="dpad">
         <div class="spacer"></div>
-        <button onmousedown="move('forward')" onmouseup="stop()" ontouchstart="move('forward')" ontouchend="stop()">&#9650;</button>
+        <button data-dir="forward" aria-label="Forward">&#9650;</button>
         <div class="spacer"></div>
         
-        <button onmousedown="move('left')" onmouseup="stop()" ontouchstart="move('left')" ontouchend="stop()">&#9664;</button>
-        <button onmousedown="move('backward')" onmouseup="stop()" ontouchstart="move('backward')" ontouchend="stop()">&#9660;</button>
-        <button onmousedown="move('right')" onmouseup="stop()" ontouchstart="move('right')" ontouchend="stop()">&#9654;</button>
+        <button data-dir="left" aria-label="Left">&#9664;</button>
+        <button data-dir="backward" aria-label="Backward">&#9660;</button>
+        <button data-dir="right" aria-label="Right">&#9654;</button>
       </div>
 )rawliteral"
 #if SESAME_ENABLE_PAW_CONTROL
@@ -454,7 +456,9 @@ R"rawliteral(      <div id="pawPanel" hidden>
       <div id="pawStatus" role="status"></div>
 )rawliteral"
 #endif
-R"rawliteral(      <button class="btn-stop-all" onclick="stop()">STOP ALL</button>
+R"rawliteral(      <!-- A second touch can send pointerdown without a click. Keep keyboard activation too. -->
+      <button class="btn-stop-all" onpointerdown="if (event.button === 0) stop()"
+              onclick="if (event.detail === 0) stop()">STOP ALL</button>
     </div>
   </div>
 
@@ -507,15 +511,15 @@ R"rawliteral(        <div style="margin-top: 15px;">
       <div class="settings-section">
         <h4>Animation Parameters</h4>
         <label>Frame Delay (ms):</label>
-        <input type="number" id="frameDelay" min="1" max="1000" step="1">
+        <input type="number" id="frameDelay" required min="1" max="1000" step="1">
         <label>Walk Cycles:</label>
-        <input type="number" id="walkCycles" min="1" max="50" step="1">
+        <input type="number" id="walkCycles" required min="1" max="50" step="1">
       </div>
 
       <div class="settings-section">
         <h4>Motor Settings</h4>
         <label>Motor Current Delay (ms):</label>
-        <input type="number" id="motorCurrentDelay" min="0" max="500" step="1">
+        <input type="number" id="motorCurrentDelay" required min="0" max="500" step="1">
         <label>Motor Speed:</label>
         <select id="motorSpeed">
           <option value="slow">Slow</option>
@@ -562,6 +566,7 @@ R"rawliteral(        <div style="margin-top: 15px;">
 
       <button class="btn-settings" style="width: 100%; margin-top: 20px;" onclick="openMotorControl()">Manual Motor Control</button>
 
+      <div id="settingsError" role="alert"></div>
       <button class="btn-save" onclick="saveSettings()">Save Settings</button>
       <button class="btn-close" onclick="closeSettings()">Close</button>
     </div>
@@ -877,6 +882,7 @@ const paw = (() => {
     }
   };
 
+  toggle.addEventListener('click', () => releaseMovement(), true);
   window.addEventListener('pagehide', () => finish());
   document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
   window.addEventListener('offline', () => finish('Connection lost.'));
@@ -885,13 +891,80 @@ const paw = (() => {
 
 )rawliteral"
 #endif
-R"rawliteral(function move(dir) {
-  if (!canSendCommand()) return;
-  incrementQueue();
-  fetch('/cmd?go=' + dir).catch(console.log); 
+R"rawliteral(// One press starts one movement. Only its ID can refresh or release it.
+let movement = null;
+let suspended = false;
+
+function command(query, keepalive = false) {
+  return fetch('/cmd?' + query, {cache: 'no-store', keepalive});
 }
 
-function stop() { 
+function clearMovement() {
+  if (!movement) return;
+  clearTimeout(movement.timer);
+  movement = null;
+}
+
+function releaseMovement(source) {
+  if (!movement || (source !== undefined && source !== movement.source)) return;
+  const id = movement.id;
+  clearMovement();
+  // A rejected start may belong to a busy robot. Never stop another session.
+  if (id) command('release=' + id, true).catch(console.log);
+}
+
+async function refreshMovement(run) {
+  if (movement !== run) return;
+  try {
+    const held = await command('hold=' + run.id);
+    if (!held.ok) throw new Error('Movement ended');
+    if (movement === run) run.timer = setTimeout(refreshMovement, 300, run);
+  } catch {
+    if (movement === run) releaseMovement();
+  }
+}
+
+async function move(dir, source = 'gamepad:axis') {
+  if (suspended || document.hidden || !canSendCommand()) {
+    releaseMovement(source);
+    return;
+  }
+  releaseMovement();
+  const run = movement = {source};
+  try {
+    const res = await command('go=' + dir);
+    if (!res.ok) throw new Error('Movement rejected');
+    run.id = res.headers.get('X-Motion-Id');
+    if (!/^[0-9a-f]{1,8}$/i.test(run.id)) throw new Error('Invalid movement ID');
+    // A release may arrive before the response carrying the movement ID.
+    if (movement !== run) {
+      await command('release=' + run.id, true);
+      return;
+    }
+    run.timer = setTimeout(refreshMovement, 300, run);
+  } catch {
+    if (movement === run) clearMovement();
+  }
+}
+
+document.querySelectorAll('.dpad button').forEach(button => {
+  button.onpointerdown = e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    button.setPointerCapture(e.pointerId);
+    move(button.dataset.dir, 'pointer:' + e.pointerId);
+  };
+  button.onpointerup = button.onpointercancel = button.onlostpointercapture =
+    e => releaseMovement('pointer:' + e.pointerId);
+});
+
+window.addEventListener('blur', () => { suspended = true; releaseMovement(); });
+window.addEventListener('focus', () => { suspended = false; });
+window.addEventListener('pagehide', () => releaseMovement());
+window.addEventListener('offline', () => releaseMovement());
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseMovement(); });
+
+function stop() {
+  clearMovement();
 )rawliteral"
 #if SESAME_ENABLE_PAW_CONTROL
 R"rawliteral(  paw.finish();
@@ -899,11 +972,12 @@ R"rawliteral(  paw.finish();
 #endif
 R"rawliteral(  commandQueue = 0;
   updateQueueStatus();
-  fetch('/cmd?stop=1').catch(console.log); 
+  command('stop=1', true).catch(console.log);
 }
 
 function pose(name) { 
   if (!canSendCommand()) return;
+  releaseMovement();
   incrementQueue();
   lockMotors(3000);
   fetch('/cmd?pose=' + name).catch(console.log); 
@@ -918,11 +992,12 @@ function updateMotor(motorNum, value) {
 }
 
 function openSettings() {
+  document.getElementById('settingsError').textContent = '';
   loadWifiStatus();
   fetch('/getSettings').then(r => r.json()).then(data => {
     document.getElementById('frameDelay').value = data.frameDelay || 100;
     document.getElementById('walkCycles').value = data.walkCycles || 10;
-    document.getElementById('motorCurrentDelay').value = data.motorCurrentDelay || 20;
+    document.getElementById('motorCurrentDelay').value = data.motorCurrentDelay ?? 20;
     document.getElementById('motorSpeed').value = data.motorSpeed || 'medium';
     
     // Load theme settings
@@ -987,12 +1062,24 @@ function closeMotorControl() {
   document.getElementById('motorControlPanel').style.display = 'none';
 }
 
-function saveSettings() {
-  const fd = document.getElementById('frameDelay').value;
-  const wc = document.getElementById('walkCycles').value;
-  const mcd = document.getElementById('motorCurrentDelay').value;
-  const ms = document.getElementById('motorSpeed').value;
-  
+async function saveSettings() {
+  const error = document.getElementById('settingsError');
+  error.textContent = '';
+  const params = new URLSearchParams();
+  for (const key of ['frameDelay', 'walkCycles', 'motorCurrentDelay']) {
+    const input = document.getElementById(key);
+    if (!input.reportValidity()) return;
+    params.set(key, input.valueAsNumber);
+  }
+  params.set('motorSpeed', document.getElementById('motorSpeed').value);
+  try {
+    const res = await fetch('/setSettings?' + params, {cache: 'no-store'});
+    if (!res.ok) throw new Error();
+  } catch {
+    error.textContent = 'Could not save settings. Check the values and connection, then retry.';
+    return;
+  }
+
   // Save theme color
   const colorSelect = document.getElementById('themeColor');
   const customColorInput = document.getElementById('customColor');
@@ -1000,9 +1087,7 @@ function saveSettings() {
   localStorage.setItem('themeColor', themeColor);
   applyTheme(themeColor);
   
-  fetch(`/setSettings?frameDelay=${fd}&walkCycles=${wc}&motorCurrentDelay=${mcd}&motorSpeed=${ms}`)
-    .then(() => closeSettings())
-    .catch(() => closeSettings());
+  closeSettings();
 }
 
 function toggleManualSsid() {
@@ -1169,10 +1254,10 @@ const buttonBindings = {
   9: () => pose('rest'),    // Start / Options
   10: () => pose('cute'),   // L3
   11: () => pose('freaky'), // R3
-  12: () => move('forward'),// D-pad up
-  13: () => move('backward'),// D-pad down
-  14: () => move('left'),   // D-pad left
-  15: () => move('right'),  // D-pad right
+  12: () => move('forward', 'gamepad:12'),// D-pad up
+  13: () => move('backward', 'gamepad:13'),// D-pad down
+  14: () => move('left', 'gamepad:14'),   // D-pad left
+  15: () => move('right', 'gamepad:15'),  // D-pad right
   16: () => stop(),         // Home / PS
   17: () => pose('worm')    // Touchpad / extra
 };
@@ -1196,7 +1281,7 @@ function handleButtonChange(index, pressed) {
     const action = buttonBindings[index];
     if (action) action();
   } else if (buttonReleaseStop.has(index)) {
-    stop();
+    releaseMovement('gamepad:' + index);
   }
 }
 
@@ -1213,13 +1298,18 @@ function applyAxisDirection(dir) {
   else if (dir.x === -1) move('left');
   else if (dir.y === 1) move('backward');
   else if (dir.y === -1) move('forward');
-  else stop();
+  else releaseMovement('gamepad:axis');
+}
+
+function releaseGamepad() {
+  if (movement && movement.source.startsWith('gamepad:')) releaseMovement();
 }
 
 function pollGamepad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const pad = pads && activeGamepadIndex !== null ? pads[activeGamepadIndex] : null;
-  if (!pad) {
+  if (!pad || pad.connected === false) {
+    releaseGamepad();
     updateGamepadStatus(false);
     return;
   }
@@ -1228,10 +1318,12 @@ function pollGamepad() {
   if (!lastButtonStates.length) {
     lastButtonStates = pad.buttons.map(b => !!b.pressed);
   }
+  // Back and Home take priority over a direction sampled in the same poll.
+  const stopping = [8, 16].some(i => pad.buttons[i] && pad.buttons[i].pressed);
   pad.buttons.forEach((btn, i) => {
     const pressed = !!btn.pressed;
     if (pressed !== lastButtonStates[i]) {
-      handleButtonChange(i, pressed);
+      if (!stopping || i === 8 || i === 16) handleButtonChange(i, pressed);
       lastButtonStates[i] = pressed;
     }
   });
@@ -1240,12 +1332,13 @@ function pollGamepad() {
   const y = pad.axes[1] || 0;
   const dir = getAxisDirection(x, y);
   if (dir.x !== lastAxisDir.x || dir.y !== lastAxisDir.y) {
-    applyAxisDirection(dir);
+    if (!stopping) applyAxisDirection(dir);
     lastAxisDir = dir;
   }
 }
 
 window.addEventListener('gamepadconnected', (e) => {
+  releaseGamepad();
   activeGamepadIndex = e.gamepad.index;
   lastButtonStates = [];
   lastAxisDir = { x: 0, y: 0 };
@@ -1257,6 +1350,7 @@ window.addEventListener('gamepadconnected', (e) => {
 
 window.addEventListener('gamepaddisconnected', (e) => {
   if (activeGamepadIndex === e.gamepad.index) {
+    releaseGamepad();
     activeGamepadIndex = null;
     lastButtonStates = [];
     lastAxisDir = { x: 0, y: 0 };

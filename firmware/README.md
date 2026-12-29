@@ -107,7 +107,7 @@ This document provides technical information on the firmware architecture, contr
 
      Type single-motor commands with a space, not a comma: `0 90` moves motor 0 to 90 degrees, where the motor testing guide used `0,90`.
 
-     **Warning:** Walking commands (`rn wf`, `rn wb`, `rn tl`, `rn tr`) repeat until you press **STOP ALL** on the web controller (`http://sesame-robot.local` or `192.168.4.1`, joined through the robot's Wi-Fi) or restart the board (press its **RST** button, unplug USB, or switch off the battery). Nothing typed in the Serial Monitor stops them.
+     Walking commands (`rn wf`, `rn wb`, `rn tl`, `rn tr`) run for up to 1.2 seconds before Sesame returns to standing. To stop sooner, press **STOP ALL** on the web controller. The serial monitor processes the next command after recovery.
      
      | Command | Short form | Action |
      | --- | --- | --- |
@@ -157,6 +157,7 @@ The firmware is split into several key files to keep the logic organized and ass
 
 - **[sesame-firmware-main.ino](sesame-firmware-main.ino)**: The main entry point containing the `setup()`, `loop()`, core system logic, network configuration, and API endpoints.
 - **[face-bitmaps.h](face-bitmaps.h)**: A dedicated header for OLED face macros and raw bitmap data. Now includes extensive conversational faces for voice assistant integration.
+- [motion-control.h](motion-control.h) handles movement commands, timeouts, interruptions and the return to standing.
 - **[movement-sequences.h](movement-sequences.h)**: Definitions for all procedural movement and pose animations.
 - **[captive-portal.h](captive-portal.h)**: Contains the HTML, CSS, and JS for the web-based remote control interface.
 
@@ -182,7 +183,7 @@ The firmware is built on the Arduino-ESP32 framework. Currently the firmware is 
   - `/api/command`: JSON command endpoint (POST) - supports face-only updates and combined face+movement commands
   - `/getSettings` / `/setSettings`: Parameter configuration
 - **Face-Only Command Support**: The `/api/command` endpoint intelligently detects face-only requests (no `command` field) and updates the display without triggering movement animations.
-- **Non-Blocking Control Flow**: Instead of `delay()`, the firmware uses a custom `pressingCheck(String cmd, int ms)` function. This function polls `server.handleClient()` and `dnsServer.processNextRequest()` during animation frames, allowing for real-time interruptibility (e.g., immediate stop on button release). This pressingCheck protocol can be used for motion commands like walking to play each motion only when the button is held.
+- **Interrupting motion**. The firmware polls HTTP and DNS while waiting between frames and servo writes. **STOP ALL** cancels the rest of the animation and starts a single return to standing. The current motor delay still applies between writes. A second stop during recovery lets that stand finish. A completed Rest or Dead pose stays in place until the next movement.
 
 ### Display & Graphics Subsystem
 
@@ -337,8 +338,14 @@ GET /cmd?go=forward
 GET /cmd?go=backward
 GET /cmd?go=left
 GET /cmd?go=right
-GET /cmd?stop
+GET /cmd?hold=<id>
+GET /cmd?release=<id>
+GET /cmd?stop=1
 ```
+
+A direction expires **1.2 seconds** after the last accepted start or refresh. Both `/cmd?go` and JSON direction commands return an `X-Motion-Id` response header. While a control is held, the browser sends `hold` with that ID about every 300 ms. On release, loss of focus or gamepad disconnect, it sends `release` with the same ID. A stale ID returns HTTP 409 and cannot restart or stop a newer movement.
+
+Use `stop=1` to stop any active movement, including an animation. The response acknowledges the request. Sesame keeps the configured **Motor Current Delay** between writes as it stands up. During this recovery, `/api/status` reports `currentCommand` as `stand`. Manual paw control uses its own `pawBusy` flag when enabled.
 
 #### Pose Control
 
@@ -358,6 +365,8 @@ GET /cmd?motor=1&value=90
 # value: 0-180 (angle in degrees)
 ```
 
+Individual motor commands return HTTP 409 while a motion or recovery is in progress. Wait for the robot to finish standing before moving a servo manually.
+
 #### Settings Management
 
 ```http
@@ -366,6 +375,8 @@ GET /getSettings
 
 GET /setSettings?frameDelay=120&walkCycles=15&motorCurrentDelay=25&faceFps=10
 ```
+
+All supplied timing values must be decimal integers. The limits are 1–1000 ms for `frameDelay`, 0–500 ms for `motorCurrentDelay`, 1–50 for `walkCycles` and 1–1000 for `faceFps`. Invalid input returns HTTP 400 and leaves all settings unchanged. The controller preserves a motor delay of zero. The current gait uses the direction timeout independently of the legacy `walkCycles` value.
 
 ### JSON API (Recommended for Network Clients)
 
@@ -449,8 +460,8 @@ These names are for the web interface and JSON API. In the Serial Monitor, use t
 
 **Movement Commands:**
 
-- `forward`, `backward`, `left`, `right` - Continuous movement (loops until stopped)
-- `stop` - Immediately stop current movement
+- `forward`, `backward`, `left`, `right` start walking or turning. A single command now expires after 1.2 seconds. For continuous movement, read the `X-Motion-Id` header and send [hold and release requests](#movement-control). Stop refreshing on HTTP 409. Face updates do not extend movement.
+- `stop` interrupts the current movement and starts recovery. Send a new direction command only on a fresh press, since it can restart a stopped movement.
 
 **Pose Commands (one-shot animations):**
 
