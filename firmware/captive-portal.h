@@ -969,6 +969,11 @@ const paw = (() => {
   toggle.onclick = () => {
     if (choosing || active) return finish();
     if (recovering) return;
+    // A walk started before opening the selector still needs its release.
+    if (lastAxisDir.x || lastAxisDir.y || lastButtonStates.some((down, i) => down && buttonReleaseStop.has(i))) {
+      status.textContent = 'Release the gamepad direction first.';
+      return;
+    }
     // Entering manual control does not reserve or move a paw.
     choosing = true;
     display('Choose a paw to start. Support Sesame if you lift both.');

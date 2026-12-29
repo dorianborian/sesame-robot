@@ -58,6 +58,7 @@ async function test(engine) {
         return route.fulfill({ body: params.op === 'start' ? 'abc123' : 'OK' });
       }
       requests.push(url.search);
+      if (url.searchParams.has('go')) return route.fulfill({headers:{'X-Motion-Id':'def'}, body:'OK'});
       return route.fulfill({body: 'OK'});
     });
     const toggle = page.locator('#pawToggle'), selector = page.locator('#pawMode');
@@ -323,6 +324,13 @@ async function test(engine) {
       pollGamepad();
     }, [button, axis]);
     await gamepad(null);
+    const beforeWalk = requests.length;
+    await gamepad(null, -1);
+    await until(() => requests.slice(beforeWalk).includes('?go=forward'));
+    await toggle.tap();
+    assert(await selector.isHidden(), 'a previous walk still needs its release');
+    await gamepad(null);
+    await until(() => requests.slice(beforeWalk).some(q => q === '?stop=1' || q === '?release=def'));
     for (const stopButton of [8, 16]) {
       const before = requests.length;
       await toggle.tap();
