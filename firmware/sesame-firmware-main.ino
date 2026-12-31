@@ -60,7 +60,7 @@ uint8_t currentFaceFrameCount = 0;
 uint8_t currentFaceFrameIndex = 0;
 unsigned long lastFaceFrameMs = 0;
 int faceFps = 8;
-FaceAnimMode currentFaceMode = FACE_ANIM_LOOP;
+FaceAnimMode currentFaceMode = FACE_ANIM_BOOMERANG;
 int8_t faceFrameDirection = 1;
 bool faceAnimFinished = false;
 int currentFaceFps = 0;
@@ -147,7 +147,7 @@ const FaceEntry faceEntries[] = {
 #define X(name) { #name, face_##name##_frames, MAX_FACE_FRAMES },
   FACE_LIST
 #undef X
-  { "default", face_defualt_frames, MAX_FACE_FRAMES }
+  { "default", face_idle_frames, MAX_FACE_FRAMES }
 };
 
 struct FaceFpsEntry {
@@ -156,44 +156,46 @@ struct FaceFpsEntry {
 };
 
 const FaceFpsEntry faceFpsEntries[] = {
-  { "walk", 1 },
-  { "rest", 1 },
-  { "swim", 1 },
-  { "dance", 1 },
-  { "wave", 1 },
-  { "point", 5 },
-  { "stand", 1 },
-  { "cute", 1 },
-  { "pushup", 1 },
-  { "freaky", 1 },
-  { "bow", 1 },
-  { "worm", 1 },
-  { "shake", 1 },
-  { "shrug", 1 },
-  { "dead", 2 },
-  { "crab", 1 },
-  { "idle", 1 },
-  { "idle_blink", 7 },
-  { "default", 1 },
-  // Conversational faces (manually controlled by Python - no auto-animation)
-  { "happy", 1 },
-  { "talk_happy", 1 },
-  { "sad", 1 },
-  { "talk_sad", 1 },
-  { "angry", 1 },
-  { "talk_angry", 1 },
-  { "surprised", 1 },
-  { "talk_surprised", 1 },
-  { "sleepy", 1 },
-  { "talk_sleepy", 1 },
-  { "love", 1 },
-  { "talk_love", 1 },
-  { "excited", 1 },
-  { "talk_excited", 1 },
-  { "confused", 1 },
-  { "talk_confused", 1 },
-  { "thinking", 1 },
-  { "talk_thinking", 1 },
+  { "walk", 8 },
+  { "rest", 5 },
+  { "swim", 7 },
+  { "dance", 8 },
+  { "wave", 7 },
+  { "point", 7 },
+  { "stand", 6 },
+  { "cute", 7 },
+  { "pushup", 7 },
+  { "freaky", 8 },
+  { "bow", 6 },
+  { "worm", 8 },
+  { "shake", 10 },
+  { "shrug", 6 },
+  { "dead", 7 },
+  { "crab", 8 },
+  { "idle", 6 },
+  { "idle_blink", 12 },
+  { "default", 6 },
+  { "defualt", 6 },
+  // Conversational & emotion faces (smooth subtle micro-animation)
+  { "happy", 7 },
+  { "talk_happy", 9 },
+  { "sad", 6 },
+  { "talk_sad", 8 },
+  { "angry", 7 },
+  { "talk_angry", 9 },
+  { "surprised", 7 },
+  { "talk_surprised", 9 },
+  { "sleepy", 5 },
+  { "talk_sleepy", 7 },
+  { "love", 7 },
+  { "talk_love", 9 },
+  { "excited", 8 },
+  { "talk_excited", 10 },
+  { "confused", 6 },
+  { "talk_confused", 8 },
+  { "thinking", 6 },
+  { "talk_thinking", 8 },
+  { "squint", 6 },
 };
 
 
@@ -1013,8 +1015,8 @@ void setFace(const String& faceName) {
   faceAnimFinished = false;
   currentFaceFps = getFaceFpsForName(faceName);
 
-  currentFaceFrames = face_defualt_frames;
-  currentFaceFrameCount = countFrames(face_defualt_frames, MAX_FACE_FRAMES);
+  currentFaceFrames = face_idle_frames;
+  currentFaceFrameCount = countFrames(face_idle_frames, MAX_FACE_FRAMES);
 
   for (size_t i = 0; i < (sizeof(faceEntries) / sizeof(faceEntries[0])); i++) {
     if (faceName.equalsIgnoreCase(faceEntries[i].name)) {
@@ -1025,8 +1027,8 @@ void setFace(const String& faceName) {
   }
 
   if (currentFaceFrameCount == 0) {
-    currentFaceFrames = face_defualt_frames;
-    currentFaceFrameCount = countFrames(face_defualt_frames, MAX_FACE_FRAMES);
+    currentFaceFrames = face_idle_frames;
+    currentFaceFrameCount = countFrames(face_idle_frames, MAX_FACE_FRAMES);
     currentFaceName = "default";
     currentFaceFps = getFaceFpsForName(currentFaceName);
   }
@@ -1122,6 +1124,7 @@ void enterIdle() {
 void exitIdle() {
   idleActive = false;
   idleBlinkActive = false;
+  currentFaceMode = FACE_ANIM_BOOMERANG;
 }
 
 void updateIdleBlink() {
