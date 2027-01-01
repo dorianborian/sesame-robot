@@ -251,10 +251,34 @@ bool parsePawAxis(const String& text, int& value) {
   return value >= -100 && value <= 100;
 }
 
+bool parsePawFrame(PawControl::Mode mode, PawControl::Frame& frame) {
+  // A dual update must contain both complete targets. Never apply half a frame.
+  if (mode == PawControl::Mode::Both) {
+    return parsePawAxis(server.arg("lx"), frame.left.x) &&
+           parsePawAxis(server.arg("ly"), frame.left.y) &&
+           parsePawAxis(server.arg("rx"), frame.right.x) &&
+           parsePawAxis(server.arg("ry"), frame.right.y);
+  }
+  auto& axes = mode == PawControl::Mode::Left ? frame.left : frame.right;
+  return parsePawAxis(server.arg("x"), axes.x) && parsePawAxis(server.arg("y"), axes.y);
+}
+
 void handlePaw() {
   const String op = server.arg("op");
   const uint32_t now = millis();
   PawControl::expire(now);
+  // Legacy clients omit paw. Start on the right, then keep the last selection.
+  auto mode = op == "start" ? PawControl::Mode::Right : PawControl::mode;
+  if (op != "stop" && server.hasArg("paw")) {
+    const String paw = server.arg("paw");
+    if (paw == "right") mode = PawControl::Mode::Right;
+    else if (paw == "left") mode = PawControl::Mode::Left;
+    else if (paw == "both") mode = PawControl::Mode::Both;
+    else {
+      server.send(400, "text/plain", "Expected paw=left, right or both");
+      return;
+    }
+  }
   if (op == "start") {
     // Animations also service HTTP inside their delay loops.
     if (!inMainRequest || currentCommand.length() || PawControl::busy()) {
@@ -262,7 +286,7 @@ void handlePaw() {
       return;
     }
     pawSession = String(esp_random(), HEX);
-    PawControl::start(now);
+    PawControl::start(now, mode);
     server.send(200, "text/plain", pawSession);
     return;
   }
@@ -273,9 +297,9 @@ void handlePaw() {
   if (op == "stop") {
     PawControl::stop();
   } else {
-    int x, y;
-    if (op != "aim" || !parsePawAxis(server.arg("x"), x) || !parsePawAxis(server.arg("y"), y)) {
-      server.send(400, "text/plain", "Expected two axes from -100 to 100");
+    PawControl::Frame frame = {};
+    if (op != "aim" || !parsePawFrame(mode, frame)) {
+      server.send(400, "text/plain", "Expected axes from -100 to 100 for each selected paw");
       return;
     }
     if (PawControl::phase == PawControl::Waiting) {
@@ -283,7 +307,7 @@ void handlePaw() {
       exitIdle();
       setFaceWithMode("wave", FACE_ANIM_LOOP);
     }
-    PawControl::aim(now, x, y);
+    PawControl::aim(now, mode, frame);
   }
   server.send(200, "text/plain", "OK");
 }

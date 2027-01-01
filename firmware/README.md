@@ -11,7 +11,7 @@ This document provides technical information on the firmware architecture, contr
 
 - [How to Flash the Firmware](#how-to-flash-the-firmware)
 - [Network Configuration](#network-configuration--connectivity)
-  - [Right front paw joystick](#right-front-paw-joystick)
+  - [Front paw controls](#front-paw-controls)
 - [API Reference](#api-reference)
   - [Legacy Web Endpoints](#legacy-web-endpoints)
   - [JSON API](#json-api-recommended-for-network-clients)
@@ -158,6 +158,8 @@ The firmware is split into several key files to keep the logic organized and ass
 - **[sesame-firmware-main.ino](sesame-firmware-main.ino)**: The main entry point containing the `setup()`, `loop()`, core system logic, network configuration, and API endpoints.
 - **[face-bitmaps.h](face-bitmaps.h)**: A dedicated header for OLED face macros and raw bitmap data. Now includes extensive conversational faces for voice assistant integration.
 - **[movement-sequences.h](movement-sequences.h)**: Definitions for all procedural movement and pose animations.
+- [paw-control.h](paw-control.h) coordinates the front paws, the seated pose and the return to standing.
+- [sesame-features.h](sesame-features.h) sets the default for paw control at build time.
 - **[captive-portal.h](captive-portal.h)**: Contains the HTML, CSS, and JS for the web-based remote control interface.
 
 ## Technical Implementation Overview
@@ -218,31 +220,53 @@ By default, the robot creates its own WiFi network:
 
 Connect to this network and navigate to any website to access the captive portal control interface. If you're having trouble connecting, try changing the password to something custom in the code's `#define AP_PASS` section.
 
-### Right front paw joystick
+### Front paw controls
 
-This optional module is **off by default**. The standard build omits the joystick UI, `/api/paw` and its motion state. To enable it, set the following build flag for the Arduino sketch (whose directory must be named `sesame-firmware-main`):
+Paw control is **on by default**. Opening manual control leaves Sesame idle until you choose a paw. Left and right refer to the robot’s own front paws.
+
+1. Connect to **Sesame-Controller** and open the [web controller](http://192.168.4.1/). With Sesame idle on a level surface, tap **Manual paw control** below the directional pad. **Back to movement** exits without moving the robot.
+2. Choose **Left paw**, **Right paw** or **Both**. Sesame sits back before lifting the selected paw or paws. **Both** lifts both front feet. Support Sesame during the first test and check balance, trim and clearance on your build.
+3. Drag a joystick with a finger or mouse. **Both** shows two labeled joysticks side by side. Use two fingers to move them independently. Releasing one centers just that paw.
+4. To change the selection, tap another button above the joysticks. Sesame stays seated, lowers the raised paws, then lifts the new selection. The joysticks reset to center.
+5. Tap **Stand up** or **STOP ALL** to finish. The controller waits for Sesame to stand before restoring the directional pad. **STOP ALL** stays available during recovery.
+
+For keyboard control, focus a joystick. Use the arrow keys in either single-paw mode. In **Both** mode use **WASD** for the left paw and the **arrow keys** for the right, including simultaneous key presses.
+
+| Front paw | Horizontal movement (hip) | Vertical movement (knee) | Center while seated |
+| --- | --- | --- | --- |
+| Left | L1, 90° to 0° | L3, 0° to 180° | 45°, 90° |
+| Right | R1, 90° to 180° | R3, 180° to 0° | 135°, 90° |
+
+The table follows a drag from left to right and bottom to top. Angles are logical values before servo trim. Each corner reaches full travel on both axes. The unselected paw stays at its standing target.
+
+If the page is hidden, the controller sends a stop. If updates stop arriving for 1.2 seconds, the firmware starts recovery. Even during an interrupted sit, the support legs hold position until every selected paw has returned to its standing target. Each servo moves at most 5° per 25 ms. **Motor Current Delay** spaces writes across all servos (20 ms by default). A larger delay slows motion and recovery. Zero permits simultaneous writes.
+
+#### Paw API
+
+Send form-encoded requests to `POST /api/paw`. Use one session for all three modes.
+
+| Operation | Example form body |
+| --- | --- |
+| Reserve control and receive the session ID | `op=start&paw=both` |
+| Select and aim one paw | `op=aim&session=<id>&paw=left&x=0&y=0` |
+| Select and aim both paws in one update | `op=aim&session=<id>&paw=both&lx=-50&ly=25&rx=75&ry=0` |
+| Lower the selected paws and stand | `op=stop&session=<id>` |
+
+`paw` accepts `left`, `right` or `both`. A reservation alone does not move the robot. Send the first aim to begin and repeat the latest target while stationary. Omit `paw` on start to default to the right paw, or on aim to keep the current selection. Existing clients can still use `op=start` followed by `op=aim&session=<id>&x=0&y=0`.
+
+Each axis accepts an integer from −100 to 100. A dual update requires all four axes. Invalid selections or incomplete targets return HTTP 400 and leave both the current mode and targets unchanged. A busy robot or expired session returns HTTP 409.
+
+A successful stop acknowledges the request. Wait for `GET /api/status` to report `pawBusy: false` before sending another movement, even if `currentCommand` is empty. The flag stays true from reservation through the final motor delay.
+
+#### Building without paw control
+
+To omit the joysticks, motion state, `pawBusy` field and `/api/paw` endpoint, set `SESAME_ENABLE_PAW_CONTROL` to `0` in your local [sesame-features.h](sesame-features.h) or override it for a single build with Arduino CLI.
 
 ```sh
 arduino-cli compile --fqbn esp32:esp32:lolin_s2_mini \
-  --build-property 'compiler.cpp.extra_flags=-DSESAME_ENABLE_PAW_CONTROL=1' \
+  --build-property 'compiler.cpp.extra_flags=-DSESAME_ENABLE_PAW_CONTROL=0' \
   /path/to/sesame-firmware-main
 ```
-
-For an Arduino IDE-only build, change the default in your local copy of `sesame-features.h` to `1`. Leave the tracked default at `0`. Omitting the flag or setting it to `0` builds the standard firmware. Future optional modules can follow the same pattern: declare the flag in `sesame-features.h` and guard their firmware hooks and portal assets together.
-
-Connect to **Sesame-Controller** and open [the controller](http://192.168.4.1/) in Safari or another browser. The joystick works over HTTP with touch, a mouse or the arrow keys. It uses no phone sensors.
-
-1. With the robot idle on a level surface, tap **Control right paw**. Sesame lowers its rear, then lifts the front right leg.
-2. Drag horizontally to swing the hip (R1, 90–180°) and vertically to raise or lower the leg (R3, 0–180°). Each corner of the square gives full travel on both axes at once. Release to center the paw at 135° and 90° while seated.
-3. Tap **Stand up** or **STOP ALL** to lower the paw and stand. The controller keeps other movements locked until the firmware finishes standing. **STOP ALL** stays available during recovery.
-
-If you stop while Sesame is sitting down, the support legs hold their current positions until the front paw returns to its standing target. The controller limits each servo to 5° per 25 ms and spaces successive servo writes by **Motor Current Delay** (20 ms by default). Larger delays slow movement and recovery. Setting the delay to zero allows simultaneous writes.
-
-The client sends a stop when the page becomes hidden. If updates stop arriving, the firmware starts returning to standing after 1.2 seconds. The pose targets in `paw-control.h` are provisional. Check balance, servo trim and clearance on your build during the first run.
-
-The controller uses form-encoded `POST /api/paw` requests. Send `op=start` to reserve the joystick and receive a session ID. Send `op=aim&session=<id>&x=0&y=0` to enter the pose. Both axes accept integers from −100 to 100. Keep sending the current target even when stationary. Send `op=stop&session=<id>` to finish. A busy robot or expired session returns HTTP 409.
-
-In joystick builds, `GET /api/status` includes a boolean `pawBusy` field. It stays true from reservation through the final motor delay. A successful stop response acknowledges the request. Wait for `pawBusy: false` before sending another movement, even if `currentCommand` is empty.
 
 ### Set WiFi from the Web Interface (no re-flash)
 
