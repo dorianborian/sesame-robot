@@ -83,13 +83,15 @@ Use **[Sesame Studio](https://github.com/dorianborian/sesame-studio)** to visual
 ## Software & Firmware
 
 ### Sesame Studio
-Sesame Studio is a desktop application for designing animations, sequencing poses, and creating OLED expressions. It is maintained in its own dedicated repository at [dorianborian/sesame-studio](https://github.com/dorianborian/sesame-studio). It allows you to:
+Sesame Studio is a standalone desktop application for designing animations, sequencing poses, and creating OLED expressions. 
+It is maintained in its own dedicated repository at [dorianborian/sesame-studio](https://github.com/dorianborian/sesame-studio). It allows you to:
 *   Visually pose the robot in a 3D viewport using the actual printed STL geometry.
 *   Sequence frames into complex animations with custom transitions and delays.
 *   Design 128x64 OLED face bitmaps or directly open, edit, and save Arduino `face-bitmaps.h` files.
 *   Generate C++ code for servo angles and bitmaps ready to paste into firmware.
+There are versions available for Windows and Linux!
 
-<img width="80%" alt="sesame-studio-preview" src="docs/images/preview-sesame-studio.png" />
+<img width="80%" alt="sesame-studio-preview" src="https://github.com/user-attachments/assets/df19c3e5-9ca2-4739-aa64-57cb64360c95" />
 
 [**> Go to Sesame Studio Repository**](https://github.com/dorianborian/sesame-studio)
 
