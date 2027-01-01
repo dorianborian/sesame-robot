@@ -7,7 +7,7 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include "face-bitmaps.h"
-#include "movement-sequences.h"
+#include "motion-control.h"
 #include "sesame-features.h"
 #include "captive-portal.h"
 #if SESAME_ENABLE_PAW_CONTROL
@@ -53,7 +53,6 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 WebServer server(80);
 
 // Global state for animations
-String currentCommand = "";
 String currentFaceName = "default";
 const unsigned char* const* currentFaceFrames = nullptr;
 uint8_t currentFaceFrameCount = 0;
@@ -199,18 +198,15 @@ const FaceFpsEntry faceFpsEntries[] = {
 
 // Prototypes
 void writeServoAngle(uint8_t channel, int angle);
-void setServoAngle(uint8_t channel, int angle);
 void updateFaceBitmap(const unsigned char* bitmap);
 void setFace(const String& faceName);
 void setFaceMode(FaceAnimMode mode);
 void setFaceWithMode(const String& faceName, FaceAnimMode mode);
 void updateAnimatedFace();
-void delayWithFace(unsigned long ms);
 void enterIdle();
 void exitIdle();
 void updateIdleBlink();
 int getFaceFpsForName(const String& faceName);
-bool pressingCheck(String cmd, int ms);
 void handleGetSettings();
 void handleSetSettings();
 void handleGetStatus();
@@ -236,10 +232,12 @@ void handleRoot() {
   server.send(200, "text/html", index_html);
 }
 
+// Only requests handled directly by loop() may take manual motor control.
+bool inMainRequest = false;
+
 #if SESAME_ENABLE_PAW_CONTROL
 // The token prevents updates from an old tab taking over a new session.
 String pawSession;
-bool inMainRequest = false;
 
 bool parsePawAxis(const String& text, int& value) {
   const unsigned int first = text.startsWith("-") ? 1 : 0;
@@ -257,7 +255,7 @@ void handlePaw() {
   PawControl::expire(now);
   if (op == "start") {
     // Animations also service HTTP inside their delay loops.
-    if (!inMainRequest || currentCommand.length() || PawControl::busy()) {
+    if (!inMainRequest || Motion::pending || PawControl::busy()) {
       server.send(409, "text/plain", "Robot busy");
       return;
     }
@@ -289,6 +287,17 @@ void handlePaw() {
 }
 
 #endif
+
+void startMotion(const Motion::Command* cmd) {
+  Motion::request(cmd);
+  if (cmd->kind == Motion::Kind::Direction) {
+    Motion::session = String(esp_random(), HEX);
+    server.sendHeader("X-Motion-Id", Motion::session);
+    server.sendHeader("Cache-Control", "no-store");
+  }
+  recordInput();
+}
+
 void handleCommandWeb() {
 #if SESAME_ENABLE_PAW_CONTROL
   if (PawControl::busy()) {
@@ -301,25 +310,31 @@ void handleCommandWeb() {
     return;
   }
 #endif
-  // We send 200 OK immediately so the web browser doesn't hang waiting for animation to finish
-  if (server.hasArg("pose")) {
-    currentCommand = server.arg("pose");
-    recordInput();
-    exitIdle();
-    server.send(200, "text/plain", "OK"); 
-  } 
-  else if (server.hasArg("go")) {
-    currentCommand = server.arg("go");
-    recordInput();
-    exitIdle();
-    server.send(200, "text/plain", "OK");
-  } 
-  else if (server.hasArg("stop")) {
-    currentCommand = "";
+  if (server.hasArg("stop")) {
+    Motion::request(nullptr);
     recordInput();
     server.send(200, "text/plain", "OK");
-  }
-  else if (server.hasArg("motor") && server.hasArg("value")) {
+  } else if (server.hasArg("hold") || server.hasArg("release")) {
+    const bool release = server.hasArg("release");
+    if (!Motion::updateHold(server.arg(release ? "release" : "hold"), release)) {
+      server.send(409, "text/plain", "Movement ended");
+      return;
+    }
+    server.send(200, "text/plain", "OK");
+  } else if (server.hasArg("pose") || server.hasArg("go")) {
+    const auto* cmd = Motion::find(server.arg(server.hasArg("pose") ? "pose" : "go"));
+    if (!cmd) {
+      server.send(400, "text/plain", "Unknown command");
+      return;
+    }
+    startMotion(cmd);
+    server.send(200, "text/plain", "OK");
+  } else if (server.hasArg("motor") && server.hasArg("value")) {
+    // A slider must not overwrite a servo that is returning to standing.
+    if (!inMainRequest || Motion::pending) {
+      server.send(409, "text/plain", "Robot busy");
+      return;
+    }
     int motorNum = server.arg("motor").toInt();
     int servoIdx = servoNameToIndex(server.arg("motor"));
     int angle = server.arg("value").toInt();
@@ -351,10 +366,19 @@ void handleGetSettings() {
 }
 
 void handleSetSettings() {
-  if (server.hasArg("frameDelay")) frameDelay = server.arg("frameDelay").toInt();
-  if (server.hasArg("walkCycles")) walkCycles = server.arg("walkCycles").toInt();
-  if (server.hasArg("motorCurrentDelay")) motorCurrentDelay = server.arg("motorCurrentDelay").toInt();
-  if (server.hasArg("faceFps")) faceFps = (int)max(1L, server.arg("faceFps").toInt());
+  // Validate the entire request before applying any of it.
+  int frame = frameDelay, cycles = walkCycles, motor = motorCurrentDelay, fps = faceFps;
+  if ((server.hasArg("frameDelay") && !Motion::parseSetting(server.arg("frameDelay"), 1, 1000, frame)) ||
+      (server.hasArg("walkCycles") && !Motion::parseSetting(server.arg("walkCycles"), 1, 50, cycles)) ||
+      (server.hasArg("motorCurrentDelay") && !Motion::parseSetting(server.arg("motorCurrentDelay"), 0, 500, motor)) ||
+      (server.hasArg("faceFps") && !Motion::parseSetting(server.arg("faceFps"), 1, 1000, fps))) {
+    server.send(400, "text/plain", "Invalid timing settings");
+    return;
+  }
+  frameDelay = frame;
+  walkCycles = cycles;
+  motorCurrentDelay = motor;
+  faceFps = fps;
   server.send(200, "text/plain", "OK");
 }
 
@@ -364,7 +388,7 @@ void handleGetStatus() {
 #if SESAME_ENABLE_PAW_CONTROL
   json += PawControl::busy() ? "\"pawBusy\":true," : "\"pawBusy\":false,";
 #endif
-  json += "\"currentCommand\":\"" + currentCommand + "\",";
+  json += "\"currentCommand\":\"" + String(Motion::currentName()) + "\",";
   json += "\"currentFace\":\"" + currentFaceName + "\",";
   json += "\"networkConnected\":" + String(networkConnected ? "true" : "false") + ",";
   json += "\"apIP\":\"" + WiFi.softAPIP().toString() + "\"";
@@ -461,13 +485,16 @@ void handleApiCommand() {
 #if SESAME_ENABLE_PAW_CONTROL
     PawControl::stop();
 #endif
-    currentCommand = "";
+    Motion::request(nullptr);
     recordInput();
     server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command stopped\"}");
   } else {
-    currentCommand = command;
-    recordInput();
-    exitIdle();
+    const auto* cmd = Motion::find(command);
+    if (!cmd) {
+      server.send(400, "application/json", "{\"error\":\"Unknown command\"}");
+      return;
+    }
+    startMotion(cmd);
     server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command executed\"}");
   }
 }
@@ -842,13 +869,9 @@ void loop() {
   // Process DNS requests for captive portal
   dnsServer.processNextRequest();
   
-#if SESAME_ENABLE_PAW_CONTROL
   inMainRequest = true;
-#endif
   server.handleClient();
-#if SESAME_ENABLE_PAW_CONTROL
   inMainRequest = false;
-#endif
   updateWifiSetup();
   updateAnimatedFace();
   updateIdleBlink();
@@ -862,29 +885,12 @@ void loop() {
   }
 #endif
 
-  if (currentCommand != "") {
-    String cmd = currentCommand;
-    if (cmd == "forward") runWalkPose();
-    else if (cmd == "backward") runWalkBackward();
-    else if (cmd == "left") runTurnLeft();
-    else if (cmd == "right") runTurnRight();
-    else if (cmd == "rest") { runRestPose(); if (currentCommand == "rest") currentCommand = ""; }
-    else if (cmd == "stand") { runStandPose(1); if (currentCommand == "stand") currentCommand = ""; }
-    else if (cmd == "wave") runWavePose();
-    else if (cmd == "dance") runDancePose();
-    else if (cmd == "swim") runSwimPose();
-    else if (cmd == "point") runPointPose();
-    else if (cmd == "pushup") runPushupPose();
-    else if (cmd == "bow") runBowPose();
-    else if (cmd == "cute") runCutePose();
-    else if (cmd == "freaky") runFreakyPose();
-    else if (cmd == "worm") runWormPose();
-    else if (cmd == "shake") runShakePose();
-    else if (cmd == "shrug") runShrugPose();
-    else if (cmd == "dead") runDeadPose();
-    else if (cmd == "crab") runCrabPose();
+  if (Motion::pending) {
+    // A queued command may follow a return to standing that re-entered idle.
+    exitIdle();
+    Motion::play();
   }
-  
+
   // Serial CLI for debugging (can be used to diagnose servo position issues and wiring)
   if (Serial.available()) {
     static char command_buffer[32];
@@ -895,29 +901,16 @@ void loop() {
         command_buffer[buffer_pos] = '\0';
         int motorNum, angle;
         recordInput();
-        if(strcmp(command_buffer, "run walk") == 0 || strcmp(command_buffer, "rn wf") == 0) { currentCommand = "forward"; runWalkPose(); currentCommand = ""; }
-        else if(strcmp(command_buffer, "rn wb") == 0) { currentCommand = "backward"; runWalkBackward(); currentCommand = ""; }
-        else if(strcmp(command_buffer, "rn tl") == 0) { currentCommand = "left"; runTurnLeft(); currentCommand = ""; }
-        else if(strcmp(command_buffer, "rn tr") == 0) { currentCommand = "right"; runTurnRight(); currentCommand = ""; }
-        else if(strcmp(command_buffer, "run rest") == 0 || strcmp(command_buffer, "rn rs") == 0) runRestPose();
-        else if(strcmp(command_buffer, "run stand") == 0 || strcmp(command_buffer, "rn st") == 0) runStandPose(1);
-        else if(strcmp(command_buffer, "rn wv") == 0) { currentCommand = "wave"; runWavePose(); }
-        else if(strcmp(command_buffer, "rn dn") == 0) { currentCommand = "dance"; runDancePose(); }
-        else if(strcmp(command_buffer, "rn sw") == 0) { currentCommand = "swim"; runSwimPose(); }
-        else if(strcmp(command_buffer, "rn pt") == 0) { currentCommand = "point"; runPointPose(); }
-        else if(strcmp(command_buffer, "rn pu") == 0) { currentCommand = "pushup"; runPushupPose(); }
-        else if(strcmp(command_buffer, "rn bw") == 0) { currentCommand = "bow"; runBowPose(); }
-        else if(strcmp(command_buffer, "rn ct") == 0) { currentCommand = "cute"; runCutePose(); }
-        else if(strcmp(command_buffer, "rn fk") == 0) { currentCommand = "freaky"; runFreakyPose(); }
-        else if(strcmp(command_buffer, "rn wm") == 0) { currentCommand = "worm"; runWormPose(); }
-        else if(strcmp(command_buffer, "rn sk") == 0) { currentCommand = "shake"; runShakePose(); }
-        else if(strcmp(command_buffer, "rn sg") == 0) { currentCommand = "shrug"; runShrugPose(); }
-        else if(strcmp(command_buffer, "rn dd") == 0) { currentCommand = "dead"; runDeadPose(); }
-        else if(strcmp(command_buffer, "rn cb") == 0) { currentCommand = "crab"; runCrabPose(); }
-        else if (strncmp(command_buffer, "face ", 5) == 0 || strncmp(command_buffer, "fc ", 3) == 0) {
+        const char* alias = command_buffer;
+        if (strcmp(alias, "run walk") == 0) alias = "rn wf";
+        else if (strcmp(alias, "run rest") == 0) alias = "rn rs";
+        else if (strcmp(alias, "run stand") == 0) alias = "rn st";
+        if (const auto* cmd = Motion::find(alias, true)) {
+          Motion::request(cmd);
+        } else if (strncmp(command_buffer, "face ", 5) == 0 || strncmp(command_buffer, "fc ", 3) == 0) {
           const char* faceName = (command_buffer[1] == 'c') ? command_buffer + 3 : command_buffer + 5;
           if (strlen(faceName) > 0) {
-            currentCommand = "";
+            Motion::request(nullptr);
             setFace(String(faceName));
             Serial.print("Face set to ");
             Serial.println(faceName);
@@ -1095,14 +1088,11 @@ void updateAnimatedFace() {
   }
 }
 
-void delayWithFace(unsigned long ms) {
-  unsigned long start = millis();
-  while (millis() - start < ms) {
-    updateAnimatedFace();
-    server.handleClient();
-    dnsServer.processNextRequest();
-    delay(5);
-  }
+void pollMotion() {
+  updateAnimatedFace();
+  // A single motor request waits for its spacing inside the HTTP handler.
+  if (!inMainRequest) server.handleClient();
+  dnsServer.processNextRequest();
 }
 
 void scheduleNextIdleBlink(unsigned long minMs, unsigned long maxMs) {
@@ -1152,32 +1142,10 @@ void updateIdleBlink() {
 
 // ====== HELPERS ======
 void writeServoAngle(uint8_t channel, int angle) {
+#if SESAME_ENABLE_PAW_CONTROL
+  PawControl::position[channel] = angle;
+#endif
   servos[channel].write(constrain(angle + servoSubtrim[channel], 0, 180));
-}
-
-void setServoAngle(uint8_t channel, int angle) { 
-  if (channel < 8) {
-    #if SESAME_ENABLE_PAW_CONTROL
-    PawControl::position[channel] = angle;
-    #endif
-    writeServoAngle(channel, angle);
-    delayWithFace(motorCurrentDelay);
-  }
-}
-
-bool pressingCheck(String cmd, int ms) {
-  unsigned long start = millis();
-  while (millis() - start < ms) {
-    server.handleClient();
-    dnsServer.processNextRequest();
-    updateAnimatedFace();
-    if (currentCommand != cmd) {
-      runStandPose(1);
-      return false;
-    }
-    yield();
-  }
-  return true;
 }
 
 void recordInput() {
